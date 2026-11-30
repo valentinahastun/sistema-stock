@@ -42,7 +42,7 @@ const CONFIG = {
   MAIL_DIARIO: false,
 
   VEN: { hoja: 'VENTAS', fila: 2, fecha: 'A', cv: 'B', firmado: 'C', producto: 'D', tn: 'G',
-         buyer: 'K', importador: 'O', payment: 'V', destino: 'X' },
+         bolsas: 'J', buyer: 'K', importador: 'O', payment: 'V', destino: 'X' },   // J: TYPE BAGS
   SEG: { hoja: 'SEGUIMIENTO OPERATIVO', fila: 2, resp: 'A', cv: 'D', destino: 'E', deposito: 'F', proforma: 'G', consolidado: 'H',
          carga: 'J', cliente: 'W', fechaOfi: 'AB', booking: 'AH', container: 'AI', tipoBl: 'AK',
          etd: 'AO', eta: 'AP' },   // AX ahora es "Fecha de Factura", no el cobro
@@ -222,6 +222,7 @@ function armarDatos(t) {
     v.importador = v.importador || txt(f[col(V.importador)]);
     v.payment = v.payment || txt(f[col(V.payment)]);
     v.destino = v.destino || txt(f[col(V.destino)]);
+    v.bolsas = v.bolsas || txt(f[col(V.bolsas)]);
   });
 
   // --- SEGUIMIENTO OPERATIVO (una operación ocupa varias filas: los datos van en la primera)
@@ -283,6 +284,7 @@ function armarDatos(t) {
     o.producto = (v && v.productos.join(', ')) || txt(pr && pr('producto'));
     o.tn = (v && v.tn) || num(pr && pr('tn'));
     o.payment_terms = txt(v && v.payment);
+    o.tipo_bolsas = txt(v && v.bolsas) || null;   // VENTAS col. J: lisa o con marca Argreen
     o.fecha_contrato = isoOrNull(v && v.fecha);
     // Columna A de SEGUIMIENTO OPERATIVO: L = Lourdes, V = Valentina (manda sobre todo lo demás)
     const r = sinAcentos(txt(s && s[col(S.resp)])).toUpperCase().charAt(0);
