@@ -722,9 +722,9 @@ function reglasTerrestres(m, cv, add, delEquipo, terrestres) {
   if (deAllBridges) {
     if (tiene(/^EC01-/i)) add(m, 'pe', cv, !!cv, cv ? 'All Bridges mandó el PE' : 'PE de All Bridges sin CV en el asunto');
     if (!esTerrestre) return;
-    if (tiene(/cod_visualizer|^AR020A\d+/i)) add(m, 'doc_co', cv, true, 'All Bridges mandó el certificado de origen (COD)');
+    if (tiene(/cod_visualizer|^AR020A\d+|^cod(?![a-z])/i)) add(m, 'doc_co', cv, true, 'All Bridges mandó el certificado de origen (COD)');
     if (tiene(/\d+-AR-[A-Z]{2}-\d+/)) add(m, 'doc_fito', cv, true, 'All Bridges mandó el fito');
-    if (tiene(/^argreen\s+\d{3,5}[a-z]\b/i)) add(m, 'doc_crt', cv, true, 'All Bridges mandó la documentación definitiva (MIC/CRT)');
+    if (tiene(/^argreen\s+\d{3,5}[a-z]\b|^crt(?![a-z])/i)) add(m, 'doc_crt', cv, true, 'All Bridges mandó el CRT definitivo');
     return;
   }
   if (!esTerrestre) return;
@@ -733,9 +733,11 @@ function reglasTerrestres(m, cv, add, delEquipo, terrestres) {
     if (m.para.some(e => e.indexOf('@argreen.com.ar') < 0)) {
       if (tiene(/^\d{11}_019_/)) add(m, 'doc_factura', cv, true, 'Factura E enviada (' + m.para.filter(e => e.indexOf('@argreen.com.ar') < 0)[0] + ')');
       if (tiene(/^pl\b|packing/i)) add(m, 'doc_pl', cv, true, 'Packing list enviado (' + m.para.filter(e => e.indexOf('@argreen.com.ar') < 0)[0] + ')');
-      // Cuando le avisamos al transporte que la carga cruzó, el cruce ya está
-      if (/\b(cruz[oó]|cruzaron|ya cruz\w*)\b/i.test(m.texto || '') && !/\b(no (puede |pudo )?cruz\w*)\b/i.test(m.texto || ''))
-        add(m, 'cruce', cv, true, 'Avisamos el cruce al transporte (' + m.para.filter(e => e.indexOf('@argreen.com.ar') < 0)[0] + ')');
+      // Cuando le mandamos al transporte el OK de cruce ("tienen ok de cruce", "ok para cruzar", "ya cruzó")
+      const txt = (m.asunto || '') + ' ' + (m.texto || '');
+      if (/\bok\s*(de|para|p\/)?\s*(el\s*)?(cruce|cruzar)\b|\b(cruz[oó]|cruzaron|ya cruz\w*)\b/i.test(txt) &&
+          !/\b(no (puede |pudo )?cruz\w*|sin ok)\b/i.test(txt))
+        add(m, 'cruce', cv, true, 'Le mandamos el OK de cruce al transporte (' + m.para.filter(e => e.indexOf('@argreen.com.ar') < 0)[0] + ')');
     }
     return;
   }
@@ -1069,7 +1071,8 @@ const DOCS_DRIVE = [
   { re: PESO_CALIDAD, pasos: ['doc_peso'] },
   { re: /fumigation|fumigaci/i, pasos: ['doc_fumigacion'] },
   { re: /documentos\s+originales/i, pasos: ['doc_co', 'doc_fito'] },
-  { re: /^cod\b|certificado de origen|cod_visualizer|^AR020A\d+/i, pasos: ['doc_co'] },
+  // COD = certificado de origen digital: "COD_AR020A35260000141600_2026-11-27.pdf", "AR020A….xml/zip"
+  { re: /^cod(?![a-z])|certificado de origen|cod_visualizer|^AR020A\d+/i, pasos: ['doc_co'] },
   { re: /\d+-AR-[A-Z]{2}-\d+|^fito/i, pasos: ['doc_fito'] },
   { re: /^pl\b|packing/i, pasos: ['doc_pl'] },
   // Terrestres: MIC/DTA y CRT (carta de porte internacional)
@@ -1136,7 +1139,7 @@ function leerCarpetas() {
       // Si la carpeta tiene una subcarpeta por lote, se usa esa: "B (48 TN)", "Lote B",
       // o por número de embarque/cruce: lote A = "1ER EMBARQUE", E = "5TO EMBARQUE"
       const nro = lote ? lote.charCodeAt(0) - 64 : 0;
-      const delLote = lote ? subcarpetas(c.f, new RegExp('^\\s*((lote\\s*)?' + lote + '(?![A-Za-z])|' + nro +
+      const delLote = lote ? subcarpetas(c.f, new RegExp('^\\s*(((lote|embarque|carga|cami[oó]n|env[ií]o)\\s*)?' + lote + '(?![A-Za-z])|' + nro +
         '\\s*(er|ro|do|to|vo|mo|no|°|º)?\\s*(embarque|cruce|carga|env[ií]o))', 'i'))[0] : null;
       const base = delLote || c.f;
       carpetas.push({ clave: o.clave, url: base.getUrl() });
@@ -1144,6 +1147,14 @@ function leerCarpetas() {
       // ("CPs", "CP", "Cartas de porte"), si la armaron
       const raices = [c.f].concat(delLote ? [delLote] : []);
       raices.slice().forEach(carp => subcarpetas(carp, /^\s*(cpe?s?|cartas?\s+de\s+porte)(?![a-z])/i).forEach(sub => raices.push(sub)));
+      // Terrestres: todo va en la carpeta de la operación (o del lote), a veces en una subcarpeta suelta
+      if (CONFIG.TERRESTRE.test(o.destino || '')) {
+        subcarpetas(base, /.*/).forEach(sub => {
+          const otroLote = sub.getName().toUpperCase().match(/^\s*((LOTE|EMBARQUE|CARGA)\s*)?([A-Z])(?![A-Z])/);
+          if (otroLote && lote && otroLote[3] !== lote) return;
+          if (raices.indexOf(sub) < 0) raices.push(sub);
+        });
+      }
       raices.forEach(carp => {
         const fs = carp.getFiles();
         while (fs.hasNext()) {

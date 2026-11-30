@@ -105,14 +105,18 @@ export function drafts(o: Operacion, hechos?: Map<string, Hito>): Paso[] {
 
 // Documentos originales. Se guardan en DOCUS EXPO > Docus Definitivos.
 export function documentos(o: Operacion, hechos?: Map<string, Hito>): Paso[] {
-  if (esTerrestre(o))
+  if (esTerrestre(o)) {
+    // El azúcar a veces lleva fito y a veces no: solo se pide si ya hay uno (o se marcó a mano)
+    const esAzucar = /az[uú]car/i.test(o.producto ?? "");
+    const conFito = !esAzucar || (!!hechos && hechos.has("doc_fito"));
     return [
-      { codigo: "doc_fito", nombre: "Fitosanitario (All Bridges)" },
-      { codigo: "doc_co", nombre: "Certificado de origen (All Bridges)" },
+      ...(conFito ? [{ codigo: "doc_fito", nombre: "Fitosanitario (All Bridges)" }] : []),
+      { codigo: "doc_co", nombre: "Certificado de origen / COD (All Bridges)" },
       { codigo: "doc_factura", nombre: "Factura Argreen" },
-      { codigo: "doc_crt", nombre: "MIC/CRT definitivo (All Bridges)" },
+      { codigo: "doc_crt", nombre: "CRT definitivo (Crt / \"Argreen 3843Z\")" },
       { codigo: "doc_pl", nombre: "Packing list" },
     ];
+  }
   const lista: Paso[] = [
     { codigo: "doc_peso", nombre: quienPeso(o) },
     { codigo: "doc_fumigacion", nombre: quienFumiga(o) },
@@ -145,7 +149,7 @@ function pasosTerrestre(o: Operacion): Paso[] {
     { codigo: "pe", nombre: "PE oficializado", ayuda: "Fecha de oficialización en SEGUIMIENTO (col. AB)" },
     { codigo: "camiones", nombre: "Camiones cargados" },
     { codigo: "originales", nombre: "Originales completos", ayuda: "Fito, CO, factura, MIC/CRT y PL" },
-    { codigo: "cruce", nombre: "Cruce OK", ayuda: "Lo avisa el agente de aduana del cliente; nosotros le avisamos al transporte" },
+    { codigo: "cruce", nombre: "Cruce OK", ayuda: "Se marca cuando le mandamos al transporte el OK de cruce" },
     { codigo: "descarga", nombre: "Descarga en destino", ayuda: "Lo avisa el transporte por mail (conformes)" },
     { codigo: "cobranza", nombre: "Cobranza" },
   );
