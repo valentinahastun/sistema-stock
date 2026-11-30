@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { getPerfilActual } from "@/lib/supabase/profile";
-import { FormBolsas, BotonEliminarBolsas, CargarBolsasEgreso, InicioBolsas, TIPOS_BOLSA } from "@/components/Bolsas";
+import { FormBolsas, BotonEliminarBolsas, CargarBolsasEgreso, InicioBolsas } from "@/components/Bolsas";
+import { TIPOS_BOLSA } from "@/lib/tiposBolsa";
 
 export const dynamic = "force-dynamic";
 

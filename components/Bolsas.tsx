@@ -6,12 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { registrarBolsas, trasladarBolsas, eliminarBolsas, cargarBolsasEgreso, cambiarInicioBolsas } from "@/app/bolsas/actions";
 
 export type Planta = { id: string; nombre: string };
-export const TIPOS_BOLSA = [
-  { k: "lisa_25", nombre: "Lisa 25 kg" },
-  { k: "lisa_50", nombre: "Lisa 50 kg" },
-  { k: "bigbag", nombre: "Big bag 1250 kg" },
-  { k: "argreen_25", nombre: "Argreen 25 kg" },
-] as const;
+import { TIPOS_BOLSA } from "@/lib/tiposBolsa";
 
 const hoyBA = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" });
 
