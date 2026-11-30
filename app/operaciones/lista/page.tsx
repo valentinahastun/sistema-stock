@@ -16,6 +16,25 @@ import {
 
 export const dynamic = "force-dynamic";
 
+// La base devuelve como máximo 1000 filas por consulta: con más hitos, a las operaciones
+// más nuevas les faltaban pasos en la lista (y decía "Esperando el contrato firmado" aunque
+// adentro estuviera más avanzada). Se traen todos, de a 1000.
+async function todosLosHitos(supabase: ReturnType<typeof createClient>) {
+  const todos: Hito[] = [];
+  for (let desde = 0; ; desde += 1000) {
+    const { data, error } = await supabase
+      .from("op_hitos")
+      .select("clave, paso, fecha, fuente, detalle, mail_url, updated_by")
+      .order("clave")
+      .order("paso")
+      .range(desde, desde + 999);
+    if (error || !data) break;
+    todos.push(...(data as unknown as Hito[]));
+    if (data.length < 1000) break;
+  }
+  return { data: todos };
+}
+
 export default async function Operaciones({
   searchParams,
 }: {
@@ -32,7 +51,7 @@ export default async function Operaciones({
 
   const [{ data: ops }, { data: hitos }, { data: alertas }, calidad] = await Promise.all([
     supabase.from("op_operaciones").select("*").eq("activa", true).order("clave"),
-    supabase.from("op_hitos").select("clave, paso, fecha, fuente, detalle, mail_url, updated_by"),
+    todosLosHitos(supabase),
     supabase.rpc("op_alertas"),
     calidadPorCv(),
   ]);
