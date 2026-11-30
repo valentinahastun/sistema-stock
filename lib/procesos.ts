@@ -30,12 +30,13 @@ export type ValoresCierre = {
   bolsas_50: string;
   big_bags: string;
   bolsa25_tipo: "lisa" | "argreen"; // las de 25 kg: lisas o con marca Argreen
+  bolsas_productor: boolean; // las bolsas las puso el productor: no salen de nuestro stock
   fecha_fin: string;
 } & Record<CampoDescarte, string>;
 
 export function cierreVacio(): ValoresCierre {
   return {
-    procesado_tn: "", bolsas_25: "", bolsas_50: "", big_bags: "", bolsa25_tipo: "lisa", fecha_fin: hoyIso(),
+    procesado_tn: "", bolsas_25: "", bolsas_50: "", big_bags: "", bolsa25_tipo: "lisa", bolsas_productor: false, fecha_fin: hoyIso(),
     segundilla_tn: "", desc_electronica_tn: "", desc_vibradora_tn: "", desc_clasificadora_tn: "", desc_prelimpieza_tn: "", desc_inutilizable_tn: "",
   };
 }
@@ -66,8 +67,8 @@ export function errorCierre(v: ValoresCierre, entradaTn: number): string | null 
 // Lo que se manda a la base: números con punto
 export function cierreParaGuardar(v: ValoresCierre): ValoresCierre {
   const out = { ...v };
-  (["procesado_tn", ...TIPOS_DESCARTE.map((t) => t.campo)] as (keyof ValoresCierre)[]).forEach((k) => {
-    (out as Record<string, string>)[k] = v[k].trim() === "" ? "" : String(numero(v[k]));
+  (["procesado_tn", ...TIPOS_DESCARTE.map((t) => t.campo)] as ("procesado_tn" | CampoDescarte)[]).forEach((k) => {
+    out[k] = v[k].trim() === "" ? "" : String(numero(v[k]));
   });
   return out;
 }

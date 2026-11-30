@@ -51,13 +51,16 @@ async function admin() {
 // Las bolsas de 25 kg del proceso: lisas o con marca Argreen (para el stock de bolsas)
 async function guardarTipoBolsa(id: string, cierre: CierreProceso) {
   const tipo = cierre.bolsa25_tipo === "argreen" ? "argreen" : "lisa";
-  const { error } = await createClient().from("procesos").update({ bolsa25_tipo: tipo }).eq("id", id);
+  const { error } = await createClient()
+    .from("procesos")
+    .update({ bolsa25_tipo: tipo, bolsas_productor: !!cierre.bolsas_productor })
+    .eq("id", id);
   // Si la base todavía no tiene la columna, no frena el cierre
-  if (error && /bolsa25_tipo/.test(error.message)) return null;
+  if (error && /bolsa25_tipo|bolsas_productor/.test(error.message)) return null;
   return error ? `El proceso quedó cerrado, pero no se pudo guardar el tipo de bolsa: ${error.message}` : null;
 }
 const sinTipo = (c: CierreProceso) => {
-  const { bolsa25_tipo: _t, ...resto } = c;
+  const { bolsa25_tipo: _t, bolsas_productor: _p, ...resto } = c;
   return resto;
 };
 

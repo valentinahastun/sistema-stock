@@ -1280,6 +1280,10 @@ export default function MovimientoForm({
                 <input name="bolsas_50" type="number" min="0" step="1" className="input" placeholder="de 50 kg" value={bolsas.b50} onChange={(e) => setBolsas({ ...bolsas, b50: e.target.value })} />
                 <input name="big_bags" type="number" min="0" step="1" className="input" placeholder="big bags" value={bolsas.bb} onChange={(e) => setBolsas({ ...bolsas, bb: e.target.value })} />
               </div>
+              <label className="flex items-center gap-2 text-xs text-gray-600 mt-1.5">
+                <input type="checkbox" name="bolsas_productor" value="1" />
+                Las bolsas las puso el productor (vienen con la compra, no salen de nuestro stock)
+              </label>
               {!bolsas.b25 && !bolsas.b50 && !bolsas.bb && (
                 <p className="text-xs mt-1 text-gray-500">Si la CP no trae las bolsas, la salida queda en Bolsas como pendiente para completar.</p>
               )}

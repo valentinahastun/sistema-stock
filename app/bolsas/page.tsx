@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { getPerfilActual } from "@/lib/supabase/profile";
-import { FormBolsas, BotonEliminarBolsas, CargarBolsasEgreso, InicioBolsas } from "@/components/Bolsas";
+import { FormBolsas, BotonEliminarBolsas, CargarBolsasEgreso, InicioBolsas, BotonBolsasProductor } from "@/components/Bolsas";
 import { TIPOS_BOLSA } from "@/lib/tiposBolsa";
 import Link from "next/link";
 import PestanasStock from "@/components/PestanasStock";
@@ -27,7 +27,7 @@ export default async function BolsasPage() {
   const perfil = await getPerfilActual();
   const admin = perfil?.rol === "admin";
 
-  const [{ data: plantas }, { data: stock, error }, { data: config }, { data: movs }, { data: usos }, { data: ops }] = await Promise.all([
+  const [{ data: plantas }, { data: stock, error }, { data: config }, { data: movs }, { data: usos }, { data: ops }, { data: egrProd }, { data: procProd }] = await Promise.all([
     supabase.from("plantas").select("id, nombre").order("nombre"),
     supabase.from("bolsas_stock").select("*"),
     supabase.from("bolsas_config").select("inicio").eq("id", 1).maybeSingle(),
@@ -39,6 +39,21 @@ export default async function BolsasPage() {
       .limit(300),
     supabase.from("bolsas_usos").select("*").order("fecha", { ascending: false }).limit(300),
     supabase.from("op_operaciones").select("cv, tipo_bolsas"),
+    // Las que no descuentan porque la bolsa la puso el productor
+    supabase
+      .from("movimientos_stock")
+      .select("id, fecha, planta_id, numero_cp, cv, bolsas_25, bolsas_50, big_bags")
+      .eq("tipo", "egreso")
+      .eq("bolsas_productor", true)
+      .order("fecha", { ascending: false })
+      .limit(100),
+    supabase
+      .from("procesos")
+      .select("id, fecha_fin, planta_id, numero, cv, bolsas_25, bolsas_50, big_bags")
+      .eq("bolsas_productor", true)
+      .eq("estado", "terminado")
+      .order("fecha_fin", { ascending: false })
+      .limit(100),
   ]);
 
   if (error)
@@ -72,9 +87,34 @@ export default async function BolsasPage() {
   };
 
   const sinBolsas = (usos ?? []).filter((u: any) => u.faltan_bolsas);
+  const inicio = config?.inicio ?? "2026-12-01";
+  const textoBolsas = (x: any) =>
+    [x.bolsas_25 && `${x.bolsas_25} × 25 kg`, x.bolsas_50 && `${x.bolsas_50} × 50 kg`, x.big_bags && `${x.big_bags} big bags`].filter(Boolean).join(" · ");
+  const delProductor = [
+    ...(egrProd ?? []).map((m: any) => ({
+      origen: "egreso",
+      id: m.id as string,
+      fecha: m.fecha as string,
+      planta_id: m.planta_id as string,
+      detalle: `Salida${m.numero_cp ? " CP " + m.numero_cp : ""}${m.cv ? " · " + m.cv : ""}`,
+      bolsas: textoBolsas(m),
+    })),
+    ...(procProd ?? []).map((p: any) => ({
+      origen: "proceso",
+      id: p.id as string,
+      fecha: p.fecha_fin as string,
+      planta_id: p.planta_id as string,
+      detalle: `Proceso ${p.numero ?? "s/n"}${p.cv ? " · " + p.cv : ""}`,
+      bolsas: textoBolsas(p),
+    })),
+  ]
+    .filter((d) => d.fecha && d.fecha >= inicio)
+    .sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
   const historial = [
     ...(movs ?? []).map((m: any) => ({
       id: m.id,
+      origen: "",
+      ref: m.id as string,
       manual: true,
       fecha: m.fecha as string,
       tipo: m.tipo as string,
@@ -95,6 +135,8 @@ export default async function BolsasPage() {
       .filter((u: any) => !u.faltan_bolsas)
       .map((u: any) => ({
         id: `${u.origen}-${u.ref_id}`,
+        origen: u.origen as string,
+        ref: u.ref_id as string,
         manual: false,
         fecha: u.fecha as string,
         tipo: u.origen as string,
@@ -145,7 +187,12 @@ export default async function BolsasPage() {
                   <span className="text-gray-600 w-20 tabular-nums">{dm(u.fecha)}</span>
                   <span className="w-28">{nombrePlanta.get(u.planta_id)}</span>
                   <span className="flex-1 min-w-[10rem] text-gray-700">{u.detalle}</span>
-                  {admin && <CargarBolsasEgreso id={u.ref_id} tipoSugerido={tipoSugerido(u.detalle.split(" · ")[1] ?? null)} />}
+                  {admin && (
+                    <span className="flex flex-wrap items-center gap-3">
+                      <CargarBolsasEgreso id={u.ref_id} tipoSugerido={tipoSugerido(u.detalle.split(" · ")[1] ?? null)} />
+                      <BotonBolsasProductor origen="egreso" id={u.ref_id} valor texto="Las puso el productor" />
+                    </span>
+                  )}
                 </div>
               ))}
             </div>
@@ -219,12 +266,32 @@ export default async function BolsasPage() {
                       </a>
                     )}
                     {admin && h.manual && <BotonEliminarBolsas id={h.id} traslado={h.traslado} />}
+                    {admin && !h.manual && <BotonBolsasProductor origen={h.origen} id={h.ref} valor texto="Las puso el productor" />}
                   </span>
                 </div>
               ))}
             </div>
           )}
         </div>
+
+        {delProductor.length > 0 && (
+          <details className="text-sm">
+            <summary className="cursor-pointer text-gray-600 font-medium">
+              No descuentan: bolsas que puso el productor ({delProductor.length})
+            </summary>
+            <div className="mt-2 bg-white rounded-xl ring-1 ring-gray-100 shadow-sm divide-y divide-gray-100">
+              {delProductor.map((d) => (
+                <div key={d.id} className="px-4 py-2.5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                  <span className="w-20 text-gray-500 tabular-nums">{dm(d.fecha)}</span>
+                  <span className="w-28 text-gray-700">{nombrePlanta.get(d.planta_id)}</span>
+                  <span className="flex-1 min-w-[12rem] text-gray-700">{d.detalle}</span>
+                  <span className="text-gray-500">{d.bolsas}</span>
+                  {admin && <BotonBolsasProductor origen={d.origen} id={d.id} valor={false} texto="Volver a descontar" />}
+                </div>
+              ))}
+            </div>
+          </details>
+        )}
 
         <p className="text-xs text-gray-400">
           Entran por remito, traslado o ajuste. Salen al cerrar un proceso (mercadería natural) o con la CP de salida (mercadería que entró

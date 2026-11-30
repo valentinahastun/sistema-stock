@@ -163,3 +163,18 @@ export async function tipoBolsaDeCv(cv: string | null): Promise<"lisa" | "argree
   if (!t) return null;
   return /argreen|marca|impres|logo/i.test(t) ? "argreen" : "lisa";
 }
+
+// La bolsa la puso el productor (vino con la compra): esa salida o proceso no
+// descuenta de nuestro stock de bolsas. Con valor=false vuelve a descontar.
+export async function marcarBolsasProductor(origen: string, id: string, valor: boolean): Promise<Resultado> {
+  try {
+    await admin();
+    const tabla = origen === "proceso" ? "procesos" : "movimientos_stock";
+    const { error } = await createClient().from(tabla).update({ bolsas_productor: valor }).eq("id", id);
+    if (error) return { ok: false, error: error.message };
+    refrescar();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}

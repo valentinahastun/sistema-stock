@@ -27,7 +27,11 @@ function bolsasDe(formData: FormData) {
 // Las de 25 kg de una salida: lisas o con marca Argreen (para el stock de bolsas)
 function tipo25De(formData: FormData) {
   const t = String(formData.get("bolsa25_tipo") || "");
-  return t === "argreen" || t === "lisa" ? { bolsa25_tipo: t } : {};
+  return {
+    ...(t === "argreen" || t === "lisa" ? { bolsa25_tipo: t } : {}),
+    // la bolsa la puso el productor (vino con la compra): no sale de nuestro stock de bolsas
+    ...(formData.get("bolsas_productor") ? { bolsas_productor: true } : {}),
+  };
 }
 
 // CPE ya confirmada al cargar el egreso / directo: se guarda también el arribo
@@ -277,8 +281,8 @@ export async function crearEgreso(formData: FormData): Promise<Resultado> {
     };
     let { error } = await supabase.from("movimientos_stock").insert(filaEgreso);
     // Si la base todavía no tiene la columna del tipo de bolsa, se guarda sin ella
-    if (error && /bolsa25_tipo/.test(error.message)) {
-      const { bolsa25_tipo: _t, ...sinTipo } = filaEgreso;
+    if (error && /bolsa25_tipo|bolsas_productor/.test(error.message)) {
+      const { bolsa25_tipo: _t, bolsas_productor: _p, ...sinTipo } = filaEgreso;
       ({ error } = await supabase.from("movimientos_stock").insert(sinTipo));
     }
 

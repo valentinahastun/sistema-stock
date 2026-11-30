@@ -261,6 +261,12 @@ export function CamposCierre({
           <input type="date" className={campo} value={v.fecha_fin} onChange={(e) => set({ ...v, fecha_fin: e.target.value })} />
         </label>
       </div>
+      {(v.bolsas_25 || v.bolsas_50 || v.big_bags) && (
+        <label className="flex items-center gap-2 text-xs text-gray-600">
+          <input type="checkbox" checked={!!v.bolsas_productor} onChange={(e) => set({ ...v, bolsas_productor: e.target.checked })} />
+          Las bolsas las puso el productor (no se descuentan de nuestro stock de bolsas)
+        </label>
+      )}
       <div className="text-xs text-gray-600">
         {valido ? (
           proc > entradaTn ? (

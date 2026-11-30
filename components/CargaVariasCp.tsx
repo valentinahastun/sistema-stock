@@ -60,6 +60,7 @@ export default function CargaVariasCp({
   const [tipo, setTipo] = useState<TipoLote>("egreso");
   const [cv, setCv] = useState("");
   const [tipo25, setTipo25] = useState<"lisa" | "argreen">("lisa");
+  const [bolsasProductor, setBolsasProductor] = useState(false);
   const [estado, setEstado] = useState<"natural" | "procesado">("natural");
   const [controlo, setControlo] = useState("");
   const [filas, setFilas] = useState<Fila[]>([]);
@@ -228,6 +229,7 @@ export default function CargaVariasCp({
         fd.append("destino", f.destino);
         fd.append("cv", cv);
         fd.append("bolsa25_tipo", tipo25);
+        if (bolsasProductor) fd.append("bolsas_productor", "1");
         if (f.datos.pesoNetoDescargaKg) {
           fd.append("arribo_descargado_kg", String(f.datos.pesoNetoDescargaKg));
           fd.append("arribo_cargado_kg", String(f.datos.pesoNetoCargaKg ?? ""));
@@ -313,6 +315,10 @@ export default function CargaVariasCp({
               <option value="lisa">Lisas</option>
               <option value="argreen">Con marca Argreen</option>
             </select>
+            <span className="flex items-center gap-1.5 text-xs text-gray-600 pt-1">
+              <input type="checkbox" checked={bolsasProductor} onChange={(e) => setBolsasProductor(e.target.checked)} />
+              Las puso el productor (no descuentan)
+            </span>
           </label>
         )}
         <label className="space-y-1">

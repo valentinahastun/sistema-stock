@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { registrarBolsas, trasladarBolsas, eliminarBolsas, cargarBolsasEgreso, cambiarInicioBolsas } from "@/app/bolsas/actions";
+import { registrarBolsas, trasladarBolsas, eliminarBolsas, cargarBolsasEgreso, cambiarInicioBolsas, marcarBolsasProductor } from "@/app/bolsas/actions";
 
 export type Planta = { id: string; nombre: string };
 import { TIPOS_BOLSA } from "@/lib/tiposBolsa";
@@ -360,5 +360,27 @@ export function InicioBolsas({ inicio, puedeEditar }: { inicio: string; puedeEdi
         Guardar
       </button>
     </span>
+  );
+}
+
+// La bolsa la puso el productor: esa salida o proceso no descuenta (o vuelve a descontar)
+export function BotonBolsasProductor({ origen, id, valor, texto }: { origen: string; id: string; valor: boolean; texto: string }) {
+  const router = useRouter();
+  const [cargando, setCargando] = useState(false);
+  return (
+    <button
+      type="button"
+      disabled={cargando}
+      className="text-xs text-gray-600 hover:text-brand-navy underline disabled:opacity-40 whitespace-nowrap"
+      onClick={async () => {
+        setCargando(true);
+        const r = await marcarBolsasProductor(origen, id, valor);
+        setCargando(false);
+        if (!r.ok) window.alert(r.error);
+        else router.refresh();
+      }}
+    >
+      {cargando ? "…" : texto}
+    </button>
   );
 }
