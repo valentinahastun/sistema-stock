@@ -29,7 +29,6 @@ export default async function NavBar() {
         { href: "/ingresos", texto: "Ingresos" },
         { href: "/egresos", texto: "Egresos" },
         { href: "/arribos", texto: "Arribos a depósito" },
-        { href: "/bolsas", texto: "Bolsas" },
         ...(admin
           ? [
               { href: "/movimientos", texto: "Cargar movimiento" },

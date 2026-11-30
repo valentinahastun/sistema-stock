@@ -41,6 +41,7 @@ export function FormBolsas({ plantas }: { plantas: Planta[] }) {
   const [obs, setObs] = useState("");
   const [cant, setCant] = useState<Record<string, string>>({});
   const [archivo, setArchivo] = useState<File | null>(null);
+  const [vista, setVista] = useState<string | null>(null);
   const [leyendo, setLeyendo] = useState<string | null>(null);
   const [leido, setLeido] = useState<string[] | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -53,12 +54,20 @@ export function FormBolsas({ plantas }: { plantas: Planta[] }) {
     setProveedor("");
     setObs("");
     setArchivo(null);
+    setVista(null);
     setLeido(null);
     setError(null);
   }
 
+  function elegir(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (f) leerArchivo(f);
+  }
+
   async function leerArchivo(f: File) {
     setArchivo(f);
+    setVista(f.type.startsWith("image/") ? URL.createObjectURL(f) : null);
     setError(null);
     setLeido(null);
     try {
@@ -142,34 +151,35 @@ export function FormBolsas({ plantas }: { plantas: Planta[] }) {
   );
 
   return (
-    <div className="bg-white rounded-xl ring-1 ring-gray-100 shadow-sm p-4 space-y-3">
-      <div className="flex flex-wrap gap-2">
-        {boton("ingreso", "📄 Ingreso por remito")}
-        {boton("traslado", "↔ Traslado entre plantas")}
-        {boton("ajuste", "± Stock inicial / ajuste")}
-        {ok && <span className="text-sm text-emerald-700 self-center">{ok}</span>}
+    <div className={modo ? "bg-white rounded-xl ring-1 ring-gray-100 shadow-sm p-4 space-y-3" : "space-y-3"}>
+      <div className="flex flex-wrap items-center gap-2">
+        {boton("ingreso", "+ Ingreso por remito")}
+        {boton("traslado", "Traslado entre plantas")}
+        {boton("ajuste", "Stock inicial / ajuste")}
+        {ok && <span className="text-sm text-emerald-700">✓ {ok}</span>}
       </div>
 
       {modo && (
         <div className="space-y-3 border-t border-gray-100 pt-3">
           {modo === "ingreso" && (
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-              <label className={`px-3 py-1.5 rounded-lg border bg-white ${leyendo ? "opacity-50" : "cursor-pointer hover:bg-gray-50"}`}>
-                Subir remito (foto o PDF)
-                <input
-                  type="file"
-                  accept="application/pdf,image/*"
-                  className="hidden"
-                  disabled={!!leyendo}
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) leerArchivo(f);
-                    e.target.value = "";
-                  }}
-                />
-              </label>
-              {archivo && !leyendo && <span className="text-gray-500">{archivo.name}</span>}
-              {leyendo && <span className="text-gray-500">{leyendo}</span>}
+            <div className="rounded-lg border-2 border-dashed border-gray-200 p-3 flex flex-wrap items-center gap-3">
+              {vista && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={vista} alt="Remito" className="h-20 w-16 object-cover rounded border border-gray-200" />
+              )}
+              <div className="flex flex-wrap gap-2 text-sm">
+                <label className={`px-3 py-2 rounded-lg bg-brand-green text-white ${leyendo ? "opacity-50" : "cursor-pointer hover:bg-brand-green-dark"}`}>
+                  📷 Sacar foto al remito
+                  <input type="file" accept="image/*" capture="environment" className="hidden" disabled={!!leyendo} onChange={elegir} />
+                </label>
+                <label className={`px-3 py-2 rounded-lg border border-gray-300 bg-white ${leyendo ? "opacity-50" : "cursor-pointer hover:bg-gray-50"}`}>
+                  📎 Subir PDF o imagen
+                  <input type="file" accept="application/pdf,image/*" className="hidden" disabled={!!leyendo} onChange={elegir} />
+                </label>
+              </div>
+              <div className="text-xs text-gray-500 min-w-0">
+                {leyendo ?? (archivo ? archivo.name : "Leo las cantidades del remito y lo dejo guardado con el ingreso.")}
+              </div>
             </div>
           )}
           {leido && (

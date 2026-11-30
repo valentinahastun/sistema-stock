@@ -2,6 +2,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getPerfilActual } from "@/lib/supabase/profile";
 import { FormBolsas, BotonEliminarBolsas, CargarBolsasEgreso, InicioBolsas } from "@/components/Bolsas";
 import { TIPOS_BOLSA } from "@/lib/tiposBolsa";
+import Link from "next/link";
+import PestanasStock from "@/components/PestanasStock";
 
 export const dynamic = "force-dynamic";
 
@@ -41,7 +43,7 @@ export default async function BolsasPage() {
 
   if (error)
     return (
-      <div className="max-w-3xl mx-auto p-6 text-sm text-red-700">
+      <div className="text-sm text-red-700">
         Falta crear las tablas de bolsas en la base (script 0032_bolsas.sql). Detalle: {error.message}
       </div>
     );
@@ -105,144 +107,129 @@ export default async function BolsasPage() {
       })),
   ].sort((a, b) => (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0));
 
-  const celda = (n: number, signo = 1) => {
-    if (!n) return <span className="text-gray-300">–</span>;
-    const v = n * signo;
-    return <span className={v < 0 ? "text-red-700" : "text-emerald-700"}>{v > 0 ? "+" : ""}{v.toLocaleString("es-AR")}</span>;
-  };
+  // Lo que se movió, en pocas palabras: "+500 lisas 25 · −20 big bags"
+  const CORTO: Record<string, string> = { lisa_25: "lisas 25", lisa_50: "lisas 50", bigbag: "big bags", argreen_25: "Argreen 25" };
+  const resumen = (c: Fila, signo: number) =>
+    TIPOS_BOLSA.filter((t) => (c as any)[t.k]).map((t) => {
+      const v = (c as any)[t.k] * signo;
+      return (
+        <span key={t.k} className={`inline-block mr-3 whitespace-nowrap ${v < 0 ? "text-red-700" : "text-emerald-700"}`}>
+          {v > 0 ? "+" : "−"}
+          {Math.abs(v).toLocaleString("es-AR")} <span className="text-gray-500">{CORTO[t.k]}</span>
+        </span>
+      );
+    });
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-6 space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-brand-navy">Bolsas</h1>
-        <p className="text-sm text-gray-500 mt-1">
-          Stock de bolsas vacías en cada planta. Entran por remito, traslado o ajuste. Salen al cerrar un proceso (mercadería natural) o con la CP de
-          salida (mercadería que entró procesada).{" "}
-          <InicioBolsas inicio={config?.inicio ?? "2026-12-01"} puedeEditar={admin} />
-        </p>
+    <div>
+      <Link href="/" className="text-sm text-gray-500 hover:text-brand-navy">
+        ← Inicio
+      </Link>
+      <div className="flex items-center justify-between mb-2 mt-2">
+        <h1 className="text-xl font-semibold text-brand-navy">Stock</h1>
       </div>
+      <PestanasStock activa="bolsas" />
 
-      <div className="bg-white rounded-xl ring-1 ring-gray-100 shadow-sm overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="bg-gray-50 text-gray-600 text-xs uppercase">
-            <tr>
-              <th className="text-left px-3 py-2">Planta</th>
-              {TIPOS_BOLSA.map((t) => (
-                <th key={t.k} className="text-right px-3 py-2">
-                  {t.nombre}
-                </th>
+      <div className="space-y-5">
+        {admin && <FormBolsas plantas={plantas ?? []} />}
+
+        {sinBolsas.length > 0 && (
+          <div className="rounded-lg bg-amber-50 border border-amber-200 p-3">
+            <div className="text-sm font-semibold text-amber-900">
+              {sinBolsas.length === 1 ? "1 salida" : `${sinBolsas.length} salidas`} de mercadería procesada sin el número de bolsas
+            </div>
+            <p className="text-xs text-amber-800 mb-2">La CP no traía las bolsas. Cargalas para que se descuenten de la planta.</p>
+            <div className="divide-y divide-amber-200/70">
+              {sinBolsas.map((u: any) => (
+                <div key={u.ref_id} className="py-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                  <span className="text-gray-600 w-20 tabular-nums">{dm(u.fecha)}</span>
+                  <span className="w-28">{nombrePlanta.get(u.planta_id)}</span>
+                  <span className="flex-1 min-w-[10rem] text-gray-700">{u.detalle}</span>
+                  {admin && <CargarBolsasEgreso id={u.ref_id} tipoSugerido={tipoSugerido(u.detalle.split(" · ")[1] ?? null)} />}
+                </div>
               ))}
-            </tr>
-          </thead>
-          <tbody>
-            {filas.length === 0 && (
-              <tr>
-                <td colSpan={5} className="px-3 py-6 text-center text-gray-500">
-                  Todavía no hay bolsas cargadas. Empezá con "Stock inicial / ajuste" en cada planta.
-                </td>
-              </tr>
-            )}
-            {filas.map((f) => (
-              <tr key={f.id} className="border-t border-gray-100">
-                <td className="px-3 py-2 font-medium">{f.nombre}</td>
-                {TIPOS_BOLSA.map((t) => {
-                  const n = (f as any)[t.k] as number;
-                  return (
-                    <td key={t.k} className={`px-3 py-2 text-right tabular-nums ${n < 0 ? "text-red-700 font-medium" : ""}`}>
-                      {fmt(n)}
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-            {filas.length > 1 && (
-              <tr className="border-t border-gray-200 bg-gray-50 font-medium">
-                <td className="px-3 py-2">Total</td>
-                {TIPOS_BOLSA.map((t) => (
-                  <td key={t.k} className="px-3 py-2 text-right tabular-nums">
-                    {fmt((total as any)[t.k])}
-                  </td>
-                ))}
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-      {filas.some((f) => TIPOS_BOLSA.some((t) => (f as any)[t.k] < 0)) && (
-        <p className="text-xs text-red-700 -mt-4">En rojo: se usaron más bolsas de las que había cargadas. Falta un remito o un ajuste en esa planta.</p>
-      )}
-
-      {admin && <FormBolsas plantas={plantas ?? []} />}
-
-      {sinBolsas.length > 0 && (
-        <div className="bg-amber-50 ring-1 ring-amber-200 rounded-xl p-4 space-y-2">
-          <div className="text-sm font-medium text-amber-900">
-            ⚠️ {sinBolsas.length === 1 ? "Hay 1 salida" : `Hay ${sinBolsas.length} salidas`} de mercadería procesada sin el número de bolsas
+            </div>
           </div>
-          <p className="text-xs text-amber-800">La CP no traía las bolsas. Cargalas a mano para que se descuenten del stock de la planta.</p>
-          <div className="divide-y divide-amber-200">
-            {sinBolsas.map((u: any) => (
-              <div key={u.ref_id} className="py-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-                <span className="text-gray-600 w-20">{dm(u.fecha)}</span>
-                <span className="w-28">{nombrePlanta.get(u.planta_id)}</span>
-                <span className="flex-1 min-w-[10rem]">{u.detalle}</span>
-                {admin && <CargarBolsasEgreso id={u.ref_id} tipoSugerido={tipoSugerido(u.detalle.split(" · ")[1] ?? null)} />}
+        )}
+
+        {/* Stock por planta */}
+        {filas.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-gray-300 bg-white p-6 text-center text-sm text-gray-500">
+            Todavía no hay bolsas cargadas. Empezá con <b>Stock inicial / ajuste</b> en cada planta.
+          </div>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {filas.map((f) => (
+              <div key={f.id} className="bg-white rounded-xl ring-1 ring-gray-100 shadow-sm p-4">
+                <div className="font-semibold text-brand-navy mb-2">{f.nombre}</div>
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+                  {TIPOS_BOLSA.map((t) => {
+                    const n = (f as any)[t.k] as number;
+                    return (
+                      <div key={t.k}>
+                        <dt className="text-[11px] uppercase tracking-wide text-gray-500">{t.nombre}</dt>
+                        <dd className={`text-lg tabular-nums ${n < 0 ? "text-red-700 font-semibold" : n ? "text-gray-900" : "text-gray-300"}`}>
+                          {n ? n.toLocaleString("es-AR") : "0"}
+                        </dd>
+                      </div>
+                    );
+                  })}
+                </dl>
               </div>
             ))}
+            {filas.length > 1 && (
+              <div className="rounded-xl bg-gray-50 ring-1 ring-gray-100 p-4">
+                <div className="font-semibold text-gray-600 mb-2">Total</div>
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+                  {TIPOS_BOLSA.map((t) => (
+                    <div key={t.k}>
+                      <dt className="text-[11px] uppercase tracking-wide text-gray-500">{t.nombre}</dt>
+                      <dd className="text-lg tabular-nums text-gray-700">{((total as any)[t.k] as number).toLocaleString("es-AR")}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            )}
           </div>
-        </div>
-      )}
+        )}
+        {filas.some((f) => TIPOS_BOLSA.some((t) => (f as any)[t.k] < 0)) && (
+          <p className="text-xs text-red-700 -mt-2">En rojo: se usaron más bolsas de las cargadas. Falta un remito o un ajuste en esa planta.</p>
+        )}
 
-      <div>
-        <h2 className="text-lg font-semibold text-brand-navy mb-2">Movimientos</h2>
-        <div className="bg-white rounded-xl ring-1 ring-gray-100 shadow-sm overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-gray-50 text-gray-600 text-xs uppercase">
-              <tr>
-                <th className="text-left px-3 py-2">Fecha</th>
-                <th className="text-left px-3 py-2">Planta</th>
-                <th className="text-left px-3 py-2">Movimiento</th>
-                {TIPOS_BOLSA.map((t) => (
-                  <th key={t.k} className="text-right px-3 py-2 whitespace-nowrap">
-                    {t.nombre}
-                  </th>
-                ))}
-                <th className="px-3 py-2"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {historial.length === 0 && (
-                <tr>
-                  <td colSpan={8} className="px-3 py-6 text-center text-gray-500">
-                    Sin movimientos.
-                  </td>
-                </tr>
-              )}
+        {/* Movimientos */}
+        <div>
+          <h2 className="text-sm font-semibold text-gray-700 mb-2">Movimientos</h2>
+          {historial.length === 0 ? (
+            <p className="text-sm text-gray-500">Sin movimientos todavía.</p>
+          ) : (
+            <div className="bg-white rounded-xl ring-1 ring-gray-100 shadow-sm divide-y divide-gray-100">
               {historial.map((h) => (
-                <tr key={h.id} className="border-t border-gray-100 align-top">
-                  <td className="px-3 py-2 whitespace-nowrap">{dm(h.fecha)}</td>
-                  <td className="px-3 py-2 whitespace-nowrap">{h.planta}</td>
-                  <td className="px-3 py-2">
-                    <div className="font-medium">{ETIQUETA[h.tipo] ?? h.tipo}</div>
-                    {h.detalle && <div className="text-xs text-gray-500">{h.detalle}</div>}
+                <div key={h.id} className="px-4 py-2.5 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
+                  <span className="w-20 text-gray-500 tabular-nums">{dm(h.fecha)}</span>
+                  <span className="w-28 text-gray-700">{h.planta}</span>
+                  <span className="w-44 min-w-0">
+                    <span className="font-medium text-gray-800">{ETIQUETA[h.tipo] ?? h.tipo}</span>
+                    {h.detalle && <span className="block text-xs text-gray-500 truncate">{h.detalle}</span>}
+                  </span>
+                  <span className="flex-1 min-w-[12rem]">{resumen(h.c, h.signo)}</span>
+                  <span className="flex items-center gap-3">
                     {h.archivo && (
                       <a href={h.archivo} target="_blank" rel="noreferrer" className="text-xs text-brand-navy underline">
                         Ver remito
                       </a>
                     )}
-                  </td>
-                  {TIPOS_BOLSA.map((t) => (
-                    <td key={t.k} className="px-3 py-2 text-right tabular-nums">
-                      {celda((h.c as any)[t.k], h.signo)}
-                    </td>
-                  ))}
-                  <td className="px-3 py-2 text-right">{admin && h.manual && <BotonEliminarBolsas id={h.id} traslado={h.traslado} />}</td>
-                </tr>
+                    {admin && h.manual && <BotonEliminarBolsas id={h.id} traslado={h.traslado} />}
+                  </span>
+                </div>
               ))}
-            </tbody>
-          </table>
+            </div>
+          )}
         </div>
-        <p className="text-xs text-gray-400 mt-1">Los procesos y salidas se corrigen desde su propia pantalla.</p>
+
+        <p className="text-xs text-gray-400">
+          Entran por remito, traslado o ajuste. Salen al cerrar un proceso (mercadería natural) o con la CP de salida (mercadería que entró
+          procesada). <InicioBolsas inicio={config?.inicio ?? "2026-12-01"} puedeEditar={admin} />
+        </p>
       </div>
     </div>
   );

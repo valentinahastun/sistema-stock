@@ -1,5 +1,6 @@
 import { armarCubiertoPorCp, partesCvDeLote } from "@/lib/cvPartes";
 import Link from "next/link";
+import PestanasStock from "@/components/PestanasStock";
 import { createClient } from "@/lib/supabase/server";
 import { getPerfilActual } from "@/lib/supabase/profile";
 import FiltroStock from "@/components/FiltroStock";
@@ -251,8 +252,8 @@ export default async function StockPage({
         ← Inicio
       </Link>
 
-      <div className="flex items-center justify-between mb-4 mt-2">
-        <h1 className="text-xl font-semibold text-brand-navy">Stock consolidado</h1>
+      <div className="flex items-center justify-between mb-2 mt-2">
+        <h1 className="text-xl font-semibold text-brand-navy">Stock</h1>
         <a
           href={`/api/export?${paramsExport.toString()}`}
           className="text-sm bg-brand-green hover:bg-brand-green-dark text-white rounded px-3 py-1.5"
@@ -260,6 +261,8 @@ export default async function StockPage({
           Exportar a Excel
         </a>
       </div>
+
+      <PestanasStock activa="mercaderia" />
 
       <FiltroStock
         plantas={plantas ?? []}
