@@ -711,7 +711,8 @@ function reiniciarLecturaMails() {
 // Cargas terrestres (Chile / Uruguay). All Bridges manda el PE (EC01-xxxx),
 // el CO digital (cod_visualizer / AR020A….xml), el fito (851-AR-CL-…) y la
 // "documentación definitiva" (ARGREEN 3143J.pdf = MIC/CRT). La factura E y el
-// PL los mandamos nosotros al cliente. El transporte avisa el cruce y la descarga.
+// PL los mandamos nosotros al cliente. El cruce lo avisa el agente de aduana del cliente
+// (y nosotros se lo reenviamos al transporte); la descarga la avisa el transporte.
 // Si algo no llega por mail, se toma de la carpeta principal de la operación.
 function reglasTerrestres(m, cv, add, delEquipo, terrestres) {
   const esTerrestre = cv && terrestres.indexOf(cv.cv) >= 0;
@@ -732,14 +733,17 @@ function reglasTerrestres(m, cv, add, delEquipo, terrestres) {
     if (m.para.some(e => e.indexOf('@argreen.com.ar') < 0)) {
       if (tiene(/^\d{11}_019_/)) add(m, 'doc_factura', cv, true, 'Factura E enviada (' + m.para.filter(e => e.indexOf('@argreen.com.ar') < 0)[0] + ')');
       if (tiene(/^pl\b|packing/i)) add(m, 'doc_pl', cv, true, 'Packing list enviado (' + m.para.filter(e => e.indexOf('@argreen.com.ar') < 0)[0] + ')');
+      // Cuando le avisamos al transporte que la carga cruzó, el cruce ya está
+      if (/\b(cruz[oó]|cruzaron|ya cruz\w*)\b/i.test(m.texto || '') && !/\b(no (puede |pudo )?cruz\w*)\b/i.test(m.texto || ''))
+        add(m, 'cruce', cv, true, 'Avisamos el cruce al transporte (' + m.para.filter(e => e.indexOf('@argreen.com.ar') < 0)[0] + ')');
     }
     return;
   }
-  // Transporte (o el despachante del cliente): cruce y descarga
+  // Agente de aduana del cliente (cruce) o transporte (descarga)
   const t = m.texto || '';
   if (/\b(cruz[oó]|cruzaron|ya cruz\w*|ingres[oó] a (chile|uruguay)|aduana de los andes)\b/i.test(t) &&
       !/\b(no (puede |pudo )?cruz\w*)\b/i.test(t))
-    add(m, 'cruce', cv, true, 'El transporte avisó el cruce (' + m.de + ')');
+    add(m, 'cruce', cv, true, 'Avisaron el cruce (' + m.de + ')');
   if (/\b(descargad[oa]s?|descarg[oó]|conformes? de (la )?descarga|adjunto (los )?conformes)\b/i.test(t))
     add(m, 'descarga', cv, true, 'El transporte avisó la descarga (' + m.de + ')');
 }

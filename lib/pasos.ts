@@ -145,7 +145,7 @@ function pasosTerrestre(o: Operacion): Paso[] {
     { codigo: "pe", nombre: "PE oficializado", ayuda: "Fecha de oficialización en SEGUIMIENTO (col. AB)" },
     { codigo: "camiones", nombre: "Camiones cargados" },
     { codigo: "originales", nombre: "Originales completos", ayuda: "Fito, CO, factura, MIC/CRT y PL" },
-    { codigo: "cruce", nombre: "Cruce OK", ayuda: "Lo avisa el transporte por mail" },
+    { codigo: "cruce", nombre: "Cruce OK", ayuda: "Lo avisa el agente de aduana del cliente; nosotros le avisamos al transporte" },
     { codigo: "descarga", nombre: "Descarga en destino", ayuda: "Lo avisa el transporte por mail (conformes)" },
     { codigo: "cobranza", nombre: "Cobranza" },
   );
