@@ -235,7 +235,18 @@ export function CamposCierre({
         </label>
         <label className="text-xs text-gray-600">
           Bolsas de 25 kg
-          <input className={campo} inputMode="numeric" value={v.bolsas_25} onChange={(e) => set({ ...v, bolsas_25: e.target.value.replace(/\D/g, "") })} />
+          <div className="flex gap-1">
+            <input className={campo} inputMode="numeric" value={v.bolsas_25} onChange={(e) => set({ ...v, bolsas_25: e.target.value.replace(/\D/g, "") })} />
+            <select
+              className="border border-gray-300 rounded px-1 py-1.5 text-sm bg-white"
+              value={v.bolsa25_tipo ?? "lisa"}
+              onChange={(e) => set({ ...v, bolsa25_tipo: e.target.value as "lisa" | "argreen" })}
+              title="Bolsas lisas o con marca Argreen"
+            >
+              <option value="lisa">lisas</option>
+              <option value="argreen">Argreen</option>
+            </select>
+          </div>
         </label>
         <label className="text-xs text-gray-600">
           Bolsas de 50 kg

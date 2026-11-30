@@ -23,12 +23,13 @@ export default async function NavBar() {
   if (a.stock) {
     grupos.push({
       nombre: "Stock",
-      base: "/stock|/ingresos|/egresos|/arribos|/movimientos|/catalogos",
+      base: "/stock|/ingresos|/egresos|/arribos|/bolsas|/movimientos|/catalogos",
       items: [
         { href: "/stock", texto: "Stock" },
         { href: "/ingresos", texto: "Ingresos" },
         { href: "/egresos", texto: "Egresos" },
         { href: "/arribos", texto: "Arribos a depósito" },
+        { href: "/bolsas", texto: "Bolsas" },
         ...(admin
           ? [
               { href: "/movimientos", texto: "Cargar movimiento" },

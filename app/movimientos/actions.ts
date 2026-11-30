@@ -24,6 +24,11 @@ function bolsasDe(formData: FormData) {
   };
   return { bolsas_25: n("bolsas_25"), bolsas_50: n("bolsas_50"), big_bags: n("big_bags") };
 }
+// Las de 25 kg de una salida: lisas o con marca Argreen (para el stock de bolsas)
+function tipo25De(formData: FormData) {
+  const t = String(formData.get("bolsa25_tipo") || "");
+  return t === "argreen" || t === "lisa" ? { bolsa25_tipo: t } : {};
+}
 
 // CPE ya confirmada al cargar el egreso / directo: se guarda también el arribo
 function arriboDe(formData: FormData) {
@@ -266,6 +271,7 @@ export async function crearEgreso(formData: FormData): Promise<Resultado> {
       observaciones: obsFinal,
       cv,
       ...bolsasDe(formData),
+      ...tipo25De(formData),
       ...(arriboDe(formData) ?? {}),
       ...(controlo_carga ? { controlo_carga } : {}),
     });

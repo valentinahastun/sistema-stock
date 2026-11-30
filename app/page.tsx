@@ -62,6 +62,7 @@ export default async function Portada() {
         { href: "/stock", texto: "Stock" },
         { href: "/ingresos", texto: "Ingresos" },
         { href: "/egresos", texto: "Egresos" },
+        { href: "/bolsas", texto: "Bolsas" },
       ],
     });
 

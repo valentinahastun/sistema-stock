@@ -48,6 +48,17 @@ async function admin() {
   if (!perfil || perfil.rol !== "admin") throw new Error("Solo el usuario administrador puede cargar procesos.");
 }
 
+// Las bolsas de 25 kg del proceso: lisas o con marca Argreen (para el stock de bolsas)
+async function guardarTipoBolsa(id: string, cierre: CierreProceso) {
+  const tipo = cierre.bolsa25_tipo === "argreen" ? "argreen" : "lisa";
+  const { error } = await createClient().from("procesos").update({ bolsa25_tipo: tipo }).eq("id", id);
+  return error ? `El proceso quedó cerrado, pero no se pudo guardar el tipo de bolsa: ${error.message}` : null;
+}
+const sinTipo = (c: CierreProceso) => {
+  const { bolsa25_tipo: _t, ...resto } = c;
+  return resto;
+};
+
 export async function crearProceso(p: NuevoProceso, cierre: CierreProceso | null): Promise<Resultado> {
   try {
     await admin();
@@ -57,10 +68,15 @@ export async function crearProceso(p: NuevoProceso, cierre: CierreProceso | null
     });
     if (error) return { ok: false, error: mensaje(error) };
     if (cierre) {
-      const { error: e2 } = await supabase.rpc("proceso_cerrar", { p_id: id, p: cierre });
+      const { error: e2 } = await supabase.rpc("proceso_cerrar", { p_id: id, p: sinTipo(cierre) });
       if (e2) {
         refrescar();
         return { ok: false, error: `El proceso quedó guardado "en proceso", pero no se pudo cerrar: ${mensaje(e2)}` };
+      }
+      const e3 = await guardarTipoBolsa(id as string, cierre);
+      if (e3) {
+        refrescar();
+        return { ok: false, error: e3 };
       }
     }
     refrescar();
@@ -73,9 +89,11 @@ export async function crearProceso(p: NuevoProceso, cierre: CierreProceso | null
 export async function cerrarProceso(id: string, cierre: CierreProceso): Promise<Resultado> {
   try {
     await admin();
-    const { error } = await createClient().rpc("proceso_cerrar", { p_id: id, p: cierre });
+    const { error } = await createClient().rpc("proceso_cerrar", { p_id: id, p: sinTipo(cierre) });
     if (error) return { ok: false, error: mensaje(error) };
+    const e3 = await guardarTipoBolsa(id, cierre);
     refrescar();
+    if (e3) return { ok: false, error: e3 };
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };

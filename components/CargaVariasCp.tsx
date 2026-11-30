@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { crearEgreso, crearIngreso, buscarCpCargada } from "@/app/movimientos/actions";
+import { tipoBolsaDeCv } from "@/app/bolsas/actions";
 import {
   buscarEnCatalogo,
   conAlias,
@@ -58,6 +59,7 @@ export default function CargaVariasCp({
   const [abierto, setAbierto] = useState(false);
   const [tipo, setTipo] = useState<TipoLote>("egreso");
   const [cv, setCv] = useState("");
+  const [tipo25, setTipo25] = useState<"lisa" | "argreen">("lisa");
   const [estado, setEstado] = useState<"natural" | "procesado">("natural");
   const [controlo, setControlo] = useState("");
   const [filas, setFilas] = useState<Fila[]>([]);
@@ -225,6 +227,7 @@ export default function CargaVariasCp({
       if (tipo === "egreso") {
         fd.append("destino", f.destino);
         fd.append("cv", cv);
+        fd.append("bolsa25_tipo", tipo25);
         if (f.datos.pesoNetoDescargaKg) {
           fd.append("arribo_descargado_kg", String(f.datos.pesoNetoDescargaKg));
           fd.append("arribo_cargado_kg", String(f.datos.pesoNetoCargaKg ?? ""));
@@ -284,7 +287,14 @@ export default function CargaVariasCp({
         {tipo === "egreso" ? (
           <label className="space-y-1">
             <span className="text-xs text-gray-500">CV de la operación (para todas)</span>
-            <input className="input" placeholder="Ej.: 26-124" value={cv} onChange={(e) => setCv(e.target.value)} disabled={filas.length > 0} />
+            <input
+              className="input"
+              placeholder="Ej.: 26-124"
+              value={cv}
+              onChange={(e) => setCv(e.target.value)}
+              onBlur={() => tipoBolsaDeCv(normalizarCv(cv)).then((t) => t && setTipo25(t)).catch(() => {})}
+              disabled={filas.length > 0}
+            />
             {cv.trim() && !cvNorm && <span className="text-xs text-red-600">No entiendo ese CV</span>}
           </label>
         ) : (
@@ -293,6 +303,15 @@ export default function CargaVariasCp({
             <select className="input" value={estado} onChange={(e) => setEstado(e.target.value as "natural" | "procesado")}>
               <option value="natural">Natural</option>
               <option value="procesado">Procesado</option>
+            </select>
+          </label>
+        )}
+        {tipo === "egreso" && (
+          <label className="space-y-1">
+            <span className="text-xs text-gray-500">Bolsas de 25 kg (para todas)</span>
+            <select className="input" value={tipo25} onChange={(e) => setTipo25(e.target.value as "lisa" | "argreen")}>
+              <option value="lisa">Lisas</option>
+              <option value="argreen">Con marca Argreen</option>
             </select>
           </label>
         )}

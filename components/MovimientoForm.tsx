@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { crearIngreso, crearMovimientoDirecto, crearEgreso, buscarCpCargada, type CpCargada } from "@/app/movimientos/actions";
 import { crearDesdeCp } from "@/app/catalogos/actions";
 import { normalizarCv } from "@/lib/cv";
+import { tipoBolsaDeCv } from "@/app/bolsas/actions";
 import { leerBolsas } from "@/lib/bolsas";
 
 export type Catalogo = { id: string; nombre: string };
@@ -315,6 +316,7 @@ export default function MovimientoForm({
   const [cantidadDescargada, setCantidadDescargada] = useState("");
   // Bolsas (se leen de "Observaciones" de la CP)
   const [bolsas, setBolsas] = useState({ b25: "", b50: "", bb: "" });
+  const [tipo25, setTipo25] = useState<"lisa" | "argreen">("lisa");
   const [notaBolsas, setNotaBolsas] = useState<{ tipo: "ok" | "aviso"; texto: string } | null>(null);
   const [fecha, setFecha] = useState(hoy);
   const [destino, setDestino] = useState("");
@@ -1133,6 +1135,8 @@ export default function MovimientoForm({
                 onBlur={() => {
                   const cvN = normalizarCv(cvTexto);
                   setCvEgreso(cvN);
+                  // Lisas o Argreen: lo que dice VENTAS para esa operación
+                  tipoBolsaDeCv(cvN).then((t) => t && setTipo25(t)).catch(() => {});
                   // Si la CP no decía el producto, el CV puede resolverlo (lo que hay de ese CV en la planta)
                   if (!productoId && datosCp && plantaId) {
                     const p = detectarProductoId(datosCp.granoTipo, productos, { plantaId, cv: cvN, stock, lotes: lotesStock });
@@ -1267,11 +1271,18 @@ export default function MovimientoForm({
               )}
             </Campo>
             <Campo label="Bolsas (si va embolsado)">
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-4 gap-2">
                 <input name="bolsas_25" type="number" min="0" step="1" className="input" placeholder="de 25 kg" value={bolsas.b25} onChange={(e) => setBolsas({ ...bolsas, b25: e.target.value })} />
+                <select name="bolsa25_tipo" className="input" value={tipo25} onChange={(e) => setTipo25(e.target.value as "lisa" | "argreen")} title="Las de 25 kg: lisas o con marca Argreen">
+                  <option value="lisa">25 kg lisas</option>
+                  <option value="argreen">25 kg Argreen</option>
+                </select>
                 <input name="bolsas_50" type="number" min="0" step="1" className="input" placeholder="de 50 kg" value={bolsas.b50} onChange={(e) => setBolsas({ ...bolsas, b50: e.target.value })} />
                 <input name="big_bags" type="number" min="0" step="1" className="input" placeholder="big bags" value={bolsas.bb} onChange={(e) => setBolsas({ ...bolsas, bb: e.target.value })} />
               </div>
+              {!bolsas.b25 && !bolsas.b50 && !bolsas.bb && (
+                <p className="text-xs mt-1 text-gray-500">Si la CP no trae las bolsas, la salida queda en Bolsas como pendiente para completar.</p>
+              )}
               {notaBolsas && (
                 <p className={`text-xs mt-1 ${notaBolsas.tipo === "ok" ? "text-green-700" : "text-amber-700"}`}>{notaBolsas.texto}</p>
               )}
