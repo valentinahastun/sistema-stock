@@ -24,7 +24,7 @@ export default function PortadaVista({ nombre, email, fechaLarga, modulos }: {
           Entraste como <b>{email}</b>, pero todavía no tenés acceso a ningún módulo. Pedíselo a Valentina.
         </div>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-2">
           {modulos.map((m) => (
             <div key={m.titulo} className="bg-white rounded-2xl shadow-sm ring-1 ring-slate-100 p-5 flex flex-col">
               <Link href={m.href} className="group flex items-center gap-3">
@@ -75,6 +75,17 @@ export function IconoStock() {
       <path d="M3 7l9-4 9 4-9 4-9-4z" />
       <path d="M3 7v10l9 4 9-4V7" />
       <path d="M12 11v10" />
+    </svg>
+  );
+}
+
+export function IconoProcesos() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#6d28d9" strokeWidth="1.8">
+      <path d="M4 12a8 8 0 0 1 13.7-5.6L20 9" />
+      <path d="M20 4v5h-5" />
+      <path d="M20 12a8 8 0 0 1-13.7 5.6L4 15" />
+      <path d="M4 20v-5h5" />
     </svg>
   );
 }

@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { getAccesos } from "@/lib/accesos";
-import PortadaVista, { type Modulo, IconoBarco, IconoStock, IconoCalidad } from "@/components/PortadaVista";
+import PortadaVista, { type Modulo, IconoBarco, IconoStock, IconoProcesos, IconoCalidad } from "@/components/PortadaVista";
 
 export const dynamic = "force-dynamic";
 
@@ -60,9 +60,28 @@ export default async function Portada() {
       ],
       links: [
         { href: "/stock", texto: "Stock" },
-        { href: "/procesos", texto: "Procesos" },
         { href: "/ingresos", texto: "Ingresos" },
         { href: "/egresos", texto: "Egresos" },
+      ],
+    });
+
+    // Procesos: módulo propio, entre Stock y Calidad
+    const { data: procesos } = await supabase.from("procesos").select("estado, fecha_fin, historico");
+    const enCurso = (procesos ?? []).filter((p: any) => p.estado === "en_proceso").length;
+    const mes = ahora.toISOString().slice(0, 7);
+    const terminadosMes = (procesos ?? []).filter((p: any) => p.estado === "terminado" && String(p.fecha_fin ?? "").startsWith(mes)).length;
+    modulos.push({
+      titulo: "Procesos",
+      href: "/procesos",
+      icono: <IconoProcesos />,
+      color: "bg-violet-50",
+      numeros: [
+        { valor: String(enCurso), texto: "en curso" },
+        { valor: String(terminadosMes), texto: "terminados este mes" },
+      ],
+      links: [
+        { href: "/procesos", texto: "Procesos" },
+        ...(a.perfil?.rol === "admin" ? [{ href: "/procesos/nuevo", texto: "Nuevo proceso" }] : []),
       ],
     });
   }

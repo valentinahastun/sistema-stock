@@ -23,10 +23,9 @@ export default async function NavBar() {
   if (a.stock) {
     grupos.push({
       nombre: "Stock",
-      base: "/stock|/procesos|/ingresos|/egresos|/arribos|/movimientos|/catalogos",
+      base: "/stock|/ingresos|/egresos|/arribos|/movimientos|/catalogos",
       items: [
         { href: "/stock", texto: "Stock" },
-        { href: "/procesos", texto: "Procesos" },
         { href: "/ingresos", texto: "Ingresos" },
         { href: "/egresos", texto: "Egresos" },
         { href: "/arribos", texto: "Arribos a depósito" },
@@ -36,6 +35,14 @@ export default async function NavBar() {
               { href: "/catalogos", texto: "Catálogos" },
             ]
           : []),
+      ],
+    });
+    grupos.push({
+      nombre: "Procesos",
+      base: "/procesos",
+      items: [
+        { href: "/procesos", texto: "Procesos" },
+        ...(admin ? [{ href: "/procesos/nuevo", texto: "Nuevo proceso" }] : []),
       ],
     });
   }
