@@ -256,7 +256,7 @@ export async function crearEgreso(formData: FormData): Promise<Resultado> {
       obsFinal = observaciones ? `${observaciones} · ${nota}` : nota;
     }
 
-    const filaEgreso = {
+    const filaEgreso: Record<string, unknown> = {
       tipo: "egreso",
       planta_id,
       producto_id,
@@ -278,7 +278,7 @@ export async function crearEgreso(formData: FormData): Promise<Resultado> {
     let { error } = await supabase.from("movimientos_stock").insert(filaEgreso);
     // Si la base todavía no tiene la columna del tipo de bolsa, se guarda sin ella
     if (error && /bolsa25_tipo/.test(error.message)) {
-      const { bolsa25_tipo: _t, ...sinTipo } = filaEgreso as typeof filaEgreso & { bolsa25_tipo?: string };
+      const { bolsa25_tipo: _t, ...sinTipo } = filaEgreso;
       ({ error } = await supabase.from("movimientos_stock").insert(sinTipo));
     }
 
