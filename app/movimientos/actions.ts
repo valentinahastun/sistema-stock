@@ -256,7 +256,7 @@ export async function crearEgreso(formData: FormData): Promise<Resultado> {
       obsFinal = observaciones ? `${observaciones} · ${nota}` : nota;
     }
 
-    const { error } = await supabase.from("movimientos_stock").insert({
+    const filaEgreso = {
       tipo: "egreso",
       planta_id,
       producto_id,
@@ -274,7 +274,13 @@ export async function crearEgreso(formData: FormData): Promise<Resultado> {
       ...tipo25De(formData),
       ...(arriboDe(formData) ?? {}),
       ...(controlo_carga ? { controlo_carga } : {}),
-    });
+    };
+    let { error } = await supabase.from("movimientos_stock").insert(filaEgreso);
+    // Si la base todavía no tiene la columna del tipo de bolsa, se guarda sin ella
+    if (error && /bolsa25_tipo/.test(error.message)) {
+      const { bolsa25_tipo: _t, ...sinTipo } = filaEgreso as typeof filaEgreso & { bolsa25_tipo?: string };
+      ({ error } = await supabase.from("movimientos_stock").insert(sinTipo));
+    }
 
     if (error) {
       return { ok: false, error: error.message };

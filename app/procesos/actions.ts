@@ -52,6 +52,8 @@ async function admin() {
 async function guardarTipoBolsa(id: string, cierre: CierreProceso) {
   const tipo = cierre.bolsa25_tipo === "argreen" ? "argreen" : "lisa";
   const { error } = await createClient().from("procesos").update({ bolsa25_tipo: tipo }).eq("id", id);
+  // Si la base todavía no tiene la columna, no frena el cierre
+  if (error && /bolsa25_tipo/.test(error.message)) return null;
   return error ? `El proceso quedó cerrado, pero no se pudo guardar el tipo de bolsa: ${error.message}` : null;
 }
 const sinTipo = (c: CierreProceso) => {
