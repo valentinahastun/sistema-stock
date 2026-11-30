@@ -804,16 +804,16 @@ function analizarMensajes(msgs, terrestres) {
     // 10: DDEE. Reymar la manda (después del consolidado), se reenvía al cliente y se aprueba
     //     ("DDEE ok", "proceder con draft", "lo veo ok", "adjunto DDEE definitiva", "tomar como válida la DDEE de este correo")
     const tx = sinAcentos(m.texto);
-    const hablaDdee = /\bddee\b/i.test(tx) || m.adjuntos.some(a => /ddee/i.test(a));
+    const hablaDdee = /\b(ddee|decla)\b/i.test(tx) || m.adjuntos.some(a => /ddee/i.test(a));
     if (/reymar/i.test(m.de) && hablaDdee) {
       add(m, 'ddee_recibida', cvMail, !!cvMail, cvMail ? 'Reymar mandó la DDEE' : 'DDEE de Reymar sin CV en el asunto');
     }
     if (delEquipo(m) && hablaDdee && m.para.some(esCliente)) {
       add(m, 'ddee_enviada', cvMail, !!cvMail, cvMail ? 'DDEE enviada a ' + m.para.filter(esCliente)[0] : 'DDEE enviada sin CV en el asunto');
     }
-    // El cliente la aprueba: "DDEE ok", "La declaración está ok", "DDEE approved"
-    const clienteAprueba = esCliente(m.de) && /\b(ddee|declaracion)\b/i.test(tx) &&
-      /\b(ok|okay|aprobad[ao]|approved|correct[ao]|conforme)\b/i.test(tx) && !NO_APRUEBA.test(tx);
+    // El cliente la aprueba: "DDEE ok", "La declaración está ok", "DDEE approved", "Decla confirmada"
+    const clienteAprueba = esCliente(m.de) && /\b(ddee|declaracion|decla)\b/i.test(tx) &&
+      /\b(ok|okay|aprobad[ao]|approved|correct[ao]|conforme|confirmad[ao]|confirmed)\b/i.test(tx) && !NO_APRUEBA.test(tx);
     if ((DDEE_OK.test(tx) && delEquipo(m) && (hablaDdee || m.ddeeHilo) && m.para.some(e => /reymar/i.test(e))) ||
         clienteAprueba) {
       add(m, 'ddee_aprobada', cvMail, !!cvMail, cvMail ? 'DDEE aprobada (' + m.de + ')' : 'DDEE aprobada sin CV en el asunto');
