@@ -304,6 +304,11 @@ export function CamposCierre({
             Los descartes suman {tn(tipos, 3)} tn y entre lo que entró y lo procesado hay {tn(descarte, 3)} tn.
           </p>
         )}
+        {valido && proc <= entradaTn && volatil > 0.0005 && (
+          <p className="text-xs font-medium text-amber-800 bg-amber-100 rounded px-2 py-1 mt-1.5">
+            ⚠️ {tn(volatil, 3)} tn quedan como volátil y no van al stock. Si es descarte, cargalo arriba en su tipo.
+          </p>
+        )}
         <p className="text-[11px] text-gray-500 mt-1.5">
           Cada descarte queda en el stock de descarte con su tipo. La segundilla se puede volver a meter en un proceso. El volátil no va al stock.
         </p>
