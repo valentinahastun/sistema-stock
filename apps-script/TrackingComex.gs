@@ -1219,7 +1219,9 @@ function leerCarpetas() {
           if (nombraBooking(nombre, o.booking)) items.push({ clave: o.clave, paso: 'dr_bl', detalle: nombre, url: a.getUrl(),
             fecha: Utilities.formatDate(a.getDateCreated(), zona, 'yyyy-MM-dd') });
         }
-        subcarpetas(expo, /definitiv|original/i).forEach(def => {
+        // Originales: "Docus Definitivos" / "Docus Originales", o una subcarpeta que quedó
+        // con el mismo nombre "DOCUS EXPO" adentro de DOCUS EXPO (CV 26-131)
+        subcarpetas(expo, /definitiv|original|docus\s*expo/i).forEach(def => {
           const files = def.getFiles();
           while (files.hasNext()) {
             const a = files.next();
