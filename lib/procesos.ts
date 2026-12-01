@@ -11,6 +11,7 @@ export function hoyIso() {
 // Tipos de descarte que se cargan al cerrar un proceso (volátil es lo que falta)
 export const TIPOS_DESCARTE = [
   { campo: "segundilla_tn", tipo: "segundilla", nombre: "Segundilla", ayuda: "se puede volver a procesar" },
+  { campo: "desc_disponible_tn", tipo: "disponible", nombre: "Desc. disponible", ayuda: "si no lo separan por tipo" },
   { campo: "desc_electronica_tn", tipo: "electronica", nombre: "Desc. electrónica" },
   { campo: "desc_vibradora_tn", tipo: "vibradora", nombre: "Desc. vibradora", ayuda: "o densimétrica" },
   { campo: "desc_clasificadora_tn", tipo: "clasificadora", nombre: "Desc. clasificadora" },
@@ -37,7 +38,7 @@ export type ValoresCierre = {
 export function cierreVacio(): ValoresCierre {
   return {
     procesado_tn: "", bolsas_25: "", bolsas_50: "", big_bags: "", bolsa25_tipo: "lisa", bolsas_productor: false, fecha_fin: hoyIso(),
-    segundilla_tn: "", desc_electronica_tn: "", desc_vibradora_tn: "", desc_clasificadora_tn: "", desc_prelimpieza_tn: "", desc_inutilizable_tn: "",
+    segundilla_tn: "", desc_electronica_tn: "", desc_vibradora_tn: "", desc_clasificadora_tn: "", desc_prelimpieza_tn: "", desc_inutilizable_tn: "", desc_disponible_tn: "",
   };
 }
 

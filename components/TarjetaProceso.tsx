@@ -284,7 +284,7 @@ export function CamposCierre({
 
       <div className="rounded-lg border border-amber-200 bg-amber-50/50 p-2.5">
         <div className="text-xs font-semibold text-amber-800 mb-1.5">Cómo se reparte el descarte (tn)</div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {TIPOS_DESCARTE.map((t) => (
             <label key={t.campo} className="text-xs text-gray-700">
               {t.nombre}

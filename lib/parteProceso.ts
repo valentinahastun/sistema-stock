@@ -16,7 +16,7 @@ export type ParteProceso = {
   bolsas_25: number | null;
   ingresos: IngresoParte[];
   // descartes por tipo del sistema, en kg
-  descartes: Partial<Record<"segundilla" | "electronica" | "vibradora" | "clasificadora" | "prelimpieza" | "inutilizable", number>>;
+  descartes: Partial<Record<"segundilla" | "electronica" | "vibradora" | "clasificadora" | "prelimpieza" | "inutilizable" | "disponible", number>>;
   volatil_kg: number;
   sin_clasificar: { texto: string; kg: number }[]; // renglones de descarte que no supe a qué tipo van
   avisos: string[];
@@ -52,6 +52,7 @@ function tipoDeDescarte(texto: string): keyof ParteProceso["descartes"] | "volat
   if (/electr/.test(t)) return "electronica";
   if (/segundilla/.test(t)) return "segundilla";
   if (/inutiliz|basura/.test(t)) return "inutilizable";
+  if (/descarte/.test(t)) return "disponible"; // descarte sin separar por tipo
   return null;
 }
 
