@@ -35,3 +35,23 @@
   window.google = window.google || {};
   window.google.script = { run: corredor(null, null) };
 })();
+
+// En la plataforma: el logo y un link "← Plataforma" vuelven al inicio
+document.addEventListener("DOMContentLoaded", function () {
+  var logo = document.getElementById("logo");
+  if (logo && logo.parentNode) {
+    var a = document.createElement("a");
+    a.href = "/";
+    a.title = "Volver a la plataforma";
+    logo.parentNode.insertBefore(a, logo);
+    a.appendChild(logo);
+  }
+  var who = document.getElementById("who");
+  if (who && who.parentNode) {
+    var v = document.createElement("a");
+    v.href = "/";
+    v.textContent = "← Plataforma";
+    v.style.cssText = "color:#fff;opacity:.85;font-size:13px;text-decoration:none;white-space:nowrap;margin-right:14px";
+    who.parentNode.insertBefore(v, who);
+  }
+});
