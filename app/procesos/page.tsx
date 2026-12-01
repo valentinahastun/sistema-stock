@@ -21,15 +21,20 @@ export default async function ProcesosPage({
   const perfil = await getPerfilActual();
   const puedeEditar = perfil?.rol === "admin";
 
-  let consulta = supabase
-    .from("procesos")
-    .select(
-      "id, numero, cv, estado, fecha_inicio, fecha_fin, entrada_tn, procesado_tn, descarte_tn, bolsas_25, bolsas_50, big_bags, segundilla_tn, desc_electronica_tn, desc_vibradora_tn, desc_clasificadora_tn, desc_prelimpieza_tn, desc_inutilizable_tn, desc_disponible_tn, volatil_tn, historico, productores_texto, observaciones, planta_id, producto_id, plantas(nombre), productos(nombre), proceso_entradas(cantidad, lotes(proceso_id, productores(nombre)))"
-    )
-    .order("fecha_inicio", { ascending: false })
-    .limit(300);
-  if (searchParams.planta_id) consulta = consulta.eq("planta_id", searchParams.planta_id);
-  if (searchParams.producto_id) consulta = consulta.eq("producto_id", searchParams.producto_id);
+  const columnas = (conDisponible: boolean) =>
+    "id, numero, cv, estado, fecha_inicio, fecha_fin, entrada_tn, procesado_tn, descarte_tn, bolsas_25, bolsas_50, big_bags, segundilla_tn, desc_electronica_tn, desc_vibradora_tn, desc_clasificadora_tn, desc_prelimpieza_tn, desc_inutilizable_tn, " +
+    (conDisponible ? "desc_disponible_tn, " : "") +
+    "volatil_tn, historico, productores_texto, observaciones, planta_id, producto_id, plantas(nombre), productos(nombre), proceso_entradas(cantidad, lotes(proceso_id, productores(nombre)))";
+  const armarConsulta = (conDisponible: boolean) => {
+    let c = supabase.from("procesos").select(columnas(conDisponible)).order("fecha_inicio", { ascending: false }).limit(300);
+    if (searchParams.planta_id) c = c.eq("planta_id", searchParams.planta_id);
+    if (searchParams.producto_id) c = c.eq("producto_id", searchParams.producto_id);
+    return c;
+  };
+  // Si la base todavía no tiene el descarte disponible (0034), se muestra igual sin esa columna
+  const consulta = armarConsulta(true).then(async (r) =>
+    r.error && /desc_disponible_tn/.test(r.error.message) ? await armarConsulta(false) : r
+  );
 
   const [{ data: plantas }, { data: productos }, { data: procesos, error }, { data: todas }] = await Promise.all([
     supabase.from("plantas").select("id, nombre").order("nombre"),
