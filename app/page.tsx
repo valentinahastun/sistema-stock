@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { getAccesos } from "@/lib/accesos";
-import PortadaVista, { type Modulo, IconoBarco, IconoStock, IconoProcesos, IconoCalidad } from "@/components/PortadaVista";
+import PortadaVista, { type Modulo, IconoBarco, IconoStock, IconoProcesos, IconoCalidad, IconoSimulador } from "@/components/PortadaVista";
 
 export const dynamic = "force-dynamic";
 
@@ -97,6 +97,26 @@ export default async function Portada() {
       links: [
         { href: "/calidad", texto: "Calidad" },
         ...(a.perfil?.rol === "admin" || a.perfil?.rol === "calidad" ? [{ href: "/calidad/cargar", texto: "Cargar calidad" }] : []),
+      ],
+    });
+  }
+
+  if (a.simulador) {
+    const { data: hist } = await supabase.rpc("sim_listar");
+    const lista = (hist ?? []) as { fecha?: string }[];
+    const mesSim = ahora.toISOString().slice(0, 7);
+    modulos.push({
+      titulo: "Simulador de costos",
+      href: "/simulador",
+      icono: <IconoSimulador />,
+      color: "bg-teal-50",
+      numeros: [
+        { valor: String(lista.filter((h) => String(h.fecha ?? "").startsWith(mesSim)).length), texto: "simulaciones este mes" },
+        { valor: a.simulador === "editor" ? "Editor" : "Usuario", texto: a.simulador === "editor" ? "podés cambiar tarifas" : "simulás y cotizás" },
+      ],
+      links: [
+        { href: "/simulador", texto: "Simular y cotizar" },
+        ...(a.simulador === "editor" ? [{ href: "/simulador/usuarios", texto: "Usuarios del simulador" }] : []),
       ],
     });
   }

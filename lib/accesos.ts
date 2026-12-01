@@ -2,6 +2,7 @@ import { cache } from "react";
 import { usuarioActual } from "@/lib/supabase/sesion";
 import { getPerfilActual, type Perfil } from "@/lib/supabase/profile";
 import { getUsuario, type Usuario } from "@/lib/usuario";
+import { createClient } from "@/lib/supabase/server";
 
 export type Accesos = {
   email: string;
@@ -10,6 +11,7 @@ export type Accesos = {
   operaciones: Usuario | null; // operaciones comex
   stock: boolean;
   calidad: boolean;
+  simulador: "editor" | "usuario" | null; // simulador de costos
 };
 
 const NOMBRES: Record<string, string> = { lourdes: "Lourdes", valentina: "Valentina" };
@@ -21,7 +23,12 @@ export const getAccesos = cache(async (): Promise<Accesos | null> => {
   if (!user?.email) return null;
   const email = user.email;
 
-  const [perfil, usuario] = await Promise.all([getPerfilActual(), getUsuario()]);
+  const [perfil, usuario, sim] = await Promise.all([
+    getPerfilActual(),
+    getUsuario(),
+    // Si la base todavía no tiene el simulador, no rompe nada
+    Promise.resolve(createClient().rpc("sim_init")).then((r) => r.data as { rol?: string | null } | null, () => null),
+  ]);
   const operaciones = usuario?.acceso ?? null;
 
   return {
@@ -31,5 +38,6 @@ export const getAccesos = cache(async (): Promise<Accesos | null> => {
     operaciones,
     stock: !!perfil && perfil.rol !== "calidad",
     calidad: !!perfil,
+    simulador: sim?.rol === "editor" || sim?.rol === "usuario" ? sim.rol : null,
   };
 });

@@ -86,7 +86,44 @@ function sincronizar() {
   try { leerMails(); } catch (e) { Logger.log('No se pudo leer el mail: ' + e.message); }
   // Compras de la solapa COMPRAS -> stock
   try { sincronizarCompras(); } catch (e) { Logger.log('No se pudieron pasar las compras al stock: ' + e.message); }
+  // Clientes, destinos y formas de pago de VENTAS -> simulador de costos de la plataforma
+  try { ventasSimulador(); } catch (e) { Logger.log('No se pudo pasar VENTAS al simulador: ' + e.message); }
   return r;
+}
+
+// ============================================================
+// VENTAS -> SIMULADOR DE COSTOS
+// ============================================================
+// El simulador autocompleta la cotización con los clientes (forma de pago, destino,
+// incoterm y última venta por producto), destinos y formas de pago de VENTAS.
+// Es la misma cuenta que hacía el simulador de Google (procesarVentas_).
+function ventasSimulador() {
+  const filas = SpreadsheetApp.openById(CONFIG.ID_SEGUIMIENTO).getSheetByName('VENTAS').getDataRange().getDisplayValues();
+  rpc('sim_ventas_guardar', { p_token: prop('TOKEN_SYNC'), p_datos: procesarVentasSim(filas, Date.now()) });
+}
+function normKSim(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[.,;]+$/, '').replace(/\s+/g, ' ').trim(); }
+function numVSim(s) { const m = String(s || '').replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? Number(m[0]) : null; }
+function procesarVentasSim(rows, at) {
+  const hi = rows.findIndex(r => r.indexOf('Importer') >= 0 && r.indexOf('Contrato') >= 0);
+  if (hi < 0) throw new Error('No encontré los encabezados de VENTAS');
+  const H = rows[hi], col = n => H.indexOf(n);
+  const c = { f: col('Fecha'), cv: col('Contrato'), prod: col('Producto'), imp: col('Importer'), inc: H.lastIndexOf('Incoterm'),
+    usd: col('USD') >= 0 ? col('USD') : col('usd'), pago: col('Payment terms'), dest: col('Destination'), size: col('Size') };
+  const cli = {}, dst = {}, pag = {};
+  const cuenta = (m, v) => { const k = normKSim(v); if (!k) return; m[k] = m[k] || { v: '', n: 0 }; m[k].v = String(v).trim(); m[k].n++; };
+  rows.slice(hi + 1).forEach(r => {
+    const nom = String(r[c.imp] || '').trim(); if (!nom || !r[c.cv]) return;
+    const k = normKSim(nom), e = cli[k] || { nombre: nom, prods: {} };
+    e.nombre = nom;
+    if (r[c.pago]) e.pago = String(r[c.pago]).trim();
+    if (r[c.dest]) e.destino = String(r[c.dest]).trim();
+    if (r[c.inc]) e.incoterm = String(r[c.inc]).trim().toUpperCase().replace('CRF', 'CFR');
+    const venta = { fecha: r[c.f], cv: r[c.cv], prod: r[c.prod], precio: numVSim(r[c.usd]), inc: e.incoterm || '', size: r[c.size] };
+    e.ultima = venta; if (r[c.prod]) e.prods[normKSim(r[c.prod])] = venta;
+    cli[k] = e; cuenta(dst, r[c.dest]); cuenta(pag, r[c.pago]);
+  });
+  const top = m => Object.keys(m).map(k => m[k]).sort((a, b) => b.n - a.n).map(x => x.v);
+  return { at: at, clientes: Object.keys(cli).map(k => cli[k]).sort((a, b) => a.nombre.localeCompare(b.nombre)), destinos: top(dst), pagos: top(pag) };
 }
 
 // ============================================================
@@ -1353,4 +1390,4 @@ function sinAcentos(s) { return String(s).normalize('NFD').replace(/[\u0300-\u03
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
 // Para pruebas locales con Node
-if (typeof module !== 'undefined') module.exports = { esJuegoDrafts, APROBACION_CORTA, CAMBIOS_DRAFTS, armarCompras, columnasCompras, soloDraftBl, DDEE_OK, PROCEDER_ORIGINALES, NO_APRUEBA, armarMailDiario, armarDatos, norm, CONFIG, analizarMensajes, textoPropio, cvDeAsunto, cvDeAg, esAdjuntoDraftBl, esAdjuntoDraft, direcciones, cvsDeEnvio, APRUEBA_DRAFTS, DOCS_DRIVE, DRAFTS_DRIVE, RAIZ_DRIVE };
+if (typeof module !== 'undefined') module.exports = { procesarVentasSim, esJuegoDrafts, APROBACION_CORTA, CAMBIOS_DRAFTS, armarCompras, columnasCompras, soloDraftBl, DDEE_OK, PROCEDER_ORIGINALES, NO_APRUEBA, armarMailDiario, armarDatos, norm, CONFIG, analizarMensajes, textoPropio, cvDeAsunto, cvDeAg, esAdjuntoDraftBl, esAdjuntoDraft, direcciones, cvsDeEnvio, APRUEBA_DRAFTS, DOCS_DRIVE, DRAFTS_DRIVE, RAIZ_DRIVE };

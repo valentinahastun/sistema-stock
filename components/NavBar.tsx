@@ -57,6 +57,17 @@ export default async function NavBar() {
     });
   }
 
+  if (a.simulador) {
+    grupos.push({
+      nombre: "Simulador",
+      base: "/simulador",
+      items: [
+        { href: "/simulador", texto: "Simulador de costos" },
+        ...(a.simulador === "editor" ? [{ href: "/simulador/usuarios", texto: "Usuarios del simulador" }] : []),
+      ],
+    });
+  }
+
   return (
     <header className="border-b bg-brand-navy text-white">
       <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">

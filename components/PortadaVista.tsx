@@ -90,6 +90,16 @@ export function IconoProcesos() {
   );
 }
 
+export function IconoSimulador() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0f766e" strokeWidth="1.8">
+      <rect x="5" y="3" width="14" height="18" rx="2" />
+      <path d="M8 7h8" />
+      <path d="M8 11h2M12 11h0M14 11h2M8 14h2M12 14h0M14 14h2M8 17h2M12 17h0M14 17h2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export function IconoCalidad() {
   return (
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#b45309" strokeWidth="1.8">
