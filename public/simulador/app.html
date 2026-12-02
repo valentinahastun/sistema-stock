@@ -166,6 +166,7 @@ input:disabled,select:disabled{opacity:.75;cursor:not-allowed}
    <label class="chk"><input type="checkbox" data-k="mantaGel">Manta gel</label>
    <label class="chk"><input type="checkbox" data-k="terminal">Ingreso a terminal</label>
   </div>
+  <p class="note" id="servTN" style="margin:8px 0 0"></p>
   <details class="adv"><summary>Ajustar tarifas solo para esta operación (USD por unidad)</summary><div class="f" id="ovr"></div>
    <p class="note">Vacío = usa la tabla de Tarifas. Sirve para una cotización puntual de un proveedor.</p></details>
  </div></div>
@@ -764,7 +765,7 @@ function renderRapidos() {
   $('#rapidos').innerHTML = RAPIDOS.map(([n, f]) => { const l = S.lineas.find(x => f(x) && !usados.has(x.id)); if (!l) return ''; usados.add(l.id);
     const u = (l.moneda === 'USDb' ? 'USD billete' : l.moneda) + ' ' + BASES[l.base];
     n = l.concepto;
-    return `<label>${esc(n)} <span style="font-weight:500">(${esc(u)})</span><input type="text" inputmode="decimal" autocomplete="off" data-ql="${l.id}" value="${esc(l.valor)}"></label>`; }).join('');
+    return `<label>${esc(n)} <span style="font-weight:500">(${esc(u)})</span><input type="text" inputmode="decimal" autocomplete="off" data-ql="${l.id}" value="${esc(l.valor)}"><span class="note" data-qtn="${l.id}" style="font-weight:600"></span></label>`; }).join('');
 }
 function syncRapidos() { $$('[data-ql]').forEach(el => { if (el !== document.activeElement) { const l = S.lineas.find(x => x.id === el.dataset.ql); if (l) el.value = l.valor; } }); }
 function renderLineas() {
@@ -817,7 +818,10 @@ function calc() {
   h += `<tr class="tot"><td>Costo total</td><td></td><td class="num">${f2(R.costoTN)}</td><td class="num">${f2(R.costoTotal)}</td><td class="num">100%</td></tr>
     <tr class="tot"><td>Margen</td><td></td><td class="num${neg ? ' neg' : ''}">${f2(R.margenTN)}</td><td class="num${neg ? ' neg' : ''}">${f2(R.profit)}</td><td class="num">${f2(R.margenPct)}% s/ venta</td></tr></tbody>`;
   $('#tDet').innerHTML = h;
-  $$('[data-tn]').forEach(el => { const f = R.filas.find(x => x.lid === el.dataset.tn); el.textContent = f ? `= ${f2(f.porTN)} USD/TN · ${f0(f.total)} USD` : ''; });
+  $$('[data-tn]').forEach(el => { const f = R.filas.find(x => x.lid === el.dataset.tn); el.textContent = f ? `= ${f2(f.porTN)} USD/TN` : ''; });
+  $$('[data-qtn]').forEach(el => { const f = R.filas.find(x => x.lid === el.dataset.qtn); el.textContent = f ? `= ${f2(f.porTN)} USD/TN` : ''; });
+  const sv = R.filas.filter(f => f.grupo === 0);
+  $('#servTN').innerHTML = sv.length ? 'Por TN: ' + sv.map(f => `${esc(f.concepto)} <b>${f2(f.porTN)}</b>`).join(' · ') + ' USD/TN' : '';
   calcObjetivo(); renderCascada(); renderComparar(); renderCotizar(); guardarBorrador();
 }
 function objetivoDefault() { return (T.objetivosPct || {})[S.producto] ?? 7; }
