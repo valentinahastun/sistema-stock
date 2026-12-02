@@ -11,6 +11,7 @@ const GRUPOS: { paso: string; titulo: string; icono: string }[] = [
   { paso: "anticipo", titulo: "Anticipos por cobrar", icono: "💵" },
   { paso: "ip", titulo: "IP por emitir", icono: "📑" },
   { paso: "retiro", titulo: "Calidad sin Apto", icono: "🧪" },
+  { paso: "drafts", titulo: "Drafts que faltan", icono: "📄" },
   { paso: "draft_isb", titulo: "Drafts de ISB", icono: "🧾" },
   { paso: "analisis_modif", titulo: "Modificaciones del análisis de ISB", icono: "🔬" },
   { paso: "draft_enviado", titulo: "Drafts para mandar al cliente", icono: "📤" },

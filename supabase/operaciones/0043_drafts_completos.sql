@@ -1,7 +1,7 @@
 -- 0043: "Drafts para mandar al cliente" aparece recién cuando están todos los drafts con
 -- tilde (peso y calidad, fumigación, CO, fito, BL, PL, factura; y factura Silver o GMO si
 -- corresponden), o cuando el paso "Drafts completos" se marcó a mano. Antes aparecía
--- apenas llegaba el draft del BL.
+-- apenas llegaba el draft del BL. Y nueva alerta "Faltan drafts: ..." con los que faltan.
 -- (Incluye todo lo de 0038 a 0041.)
 
 create or replace function public.op_es_control_union(p_destino text)
@@ -83,6 +83,10 @@ as $$
         and h.paso in ('dr_peso', 'dr_fumigacion', 'dr_co', 'dr_fito', 'dr_bl', 'dr_pl', 'dr_factura')) = 7 as drafts_base,
       exists (select 1 from op_hitos h where h.clave = op.clave and h.paso = 'dr_factura_silver') as dr_silver,
       exists (select 1 from op_hitos h where h.clave = op.clave and h.paso = 'dr_gmo') as dr_gmo,
+      exists (select 1 from op_hitos h where h.clave = op.clave and h.paso = 'dr_co') as dr_co,
+      exists (select 1 from op_hitos h where h.clave = op.clave and h.paso = 'dr_fito') as dr_fito,
+      exists (select 1 from op_hitos h where h.clave = op.clave and h.paso = 'dr_pl') as dr_pl,
+      exists (select 1 from op_hitos h where h.clave = op.clave and h.paso = 'dr_factura') as dr_factura,
       (select max(h.fecha) from op_hitos h where h.clave = op.clave
         and h.paso in ('dr_peso', 'dr_fumigacion', 'dr_co', 'dr_fito', 'dr_bl', 'dr_pl', 'dr_factura', 'dr_factura_silver', 'dr_gmo')) as f_drafts_ult,
       -- GMO: se pide si hay borrador u original de GMO en la operación
@@ -178,7 +182,27 @@ as $$
            or (o.drafts_base and (not o.silver or o.dr_silver) and (not o.pide_gmo or o.dr_gmo)))
       and coalesce(o.f_drafts_manual, o.f_drafts_ult) is not null
     union all
-    -- Consultar aprobación: todos los días desde que se mandaron hasta que se aprueban
+    -- Faltan drafts: llegó el draft del BL y todavía falta alguno de los demás
+    -- (los de ISB tienen su propio aviso; en Control Union van acá)
+    select o.*, 'drafts',
+      case when op_habiles(o.f_draft_bl, o.hoy) >= 1 then 'vencida' else 'proxima' end,
+      'Faltan drafts: ' || concat_ws(', ',
+        case when o.control_union and not o.dr_peso then 'reportes Control Union' end,
+        case when o.control_union and not o.dr_fumigacion then 'fumigación' end,
+        case when not o.dr_co then 'CO' end,
+        case when not o.dr_fito then 'fito' end,
+        case when not o.dr_pl then 'PL' end,
+        case when not o.dr_factura then 'factura' end,
+        case when o.silver and not o.dr_silver then 'factura Silver' end,
+        case when o.pide_gmo and not o.dr_gmo then 'GMO' end)
+        || ' (el draft del BL llegó el ' || to_char(o.f_draft_bl, 'DD/MM') || ')',
+      op_mas_habiles(o.f_draft_bl, 1), true, o.url_cv
+    from o where not o.terrestre and o.f_draft_bl is not null and o.f_drafts_manual is null
+      and not o.draft_env and not o.draft_ok and not o.originales
+      and ((o.control_union and not (o.dr_peso and o.dr_fumigacion))
+           or not (o.dr_co and o.dr_fito and o.dr_pl and o.dr_factura)
+           or (o.silver and not o.dr_silver) or (o.pide_gmo and not o.dr_gmo))
+    union all
     -- Análisis de ISB cargado en la solapa ANALISIS pero sin las modificaciones (col. D):
     -- sin eso no se pueden mandar los drafts. Amarillo el día que se carga el análisis,
     -- rojo desde el día siguiente (el draft del BL suele llegar antes, no sirve de referencia).
