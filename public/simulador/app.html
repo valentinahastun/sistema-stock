@@ -123,6 +123,7 @@ input:disabled,select:disabled{opacity:.75;cursor:not-allowed}
   <label>TC oficial ARS/USD<input type="text" inputmode="decimal" autocomplete="off" data-k="fx"></label>
   <label class="adv">TC billete (blue)<input type="text" inputmode="decimal" autocomplete="off" data-k="fxBlue"></label>
   <label class="adv">Del precio, cobrado en billete USD/TN<input type="text" inputmode="decimal" autocomplete="off" data-k="cobroBillete"></label>
+  <p class="note" id="tcNota" style="grid-column:1/-1;margin:0"></p>
  </div></div>
  <div class="card"><h2>Mercadería</h2><div class="body">
   <div class="f"><label style="grid-column:1/-1;max-width:420px">Tipo<select data-k="merc.tipo"><option value="procesada">Procesada (precio de compra)</option><option value="natural">Natural (proceso en planta)</option></select></label></div>
@@ -711,6 +712,33 @@ const Store = {
 const guardarBorrador = () => Store.lsSet('borrador', { S, Q });
 
 
+// Tipo de cambio del día: oficial = BNA divisa comprador; billete = dólar blue compra (finanzasargy).
+// Se aplica al abrir el simulador y al cargar una plantilla; las simulaciones del historial
+// conservan el TC con el que se guardaron.
+let TC_HOY = null;
+function tcEnSim() {
+  if (!TC_HOY) return false;
+  let c = false;
+  if (TC_HOY.oficial) { S.fx = TC_HOY.oficial; c = true; }
+  if (TC_HOY.blue) { S.fxBlue = TC_HOY.blue; c = true; }
+  return c;
+}
+function pintarTC() {
+  const el = $('#tcNota'); if (!el) return;
+  if (!TC_HOY) { el.innerHTML = ''; return; }
+  const p = [];
+  p.push(TC_HOY.oficial ? 'Oficial: BNA divisa compra ' + (TC_HOY.fechaOficial ? TC_HOY.fechaOficial + ' ' : '') + '<b>' + f2(TC_HOY.oficial) + '</b>' : 'No se pudo leer el BNA');
+  p.push(TC_HOY.blue ? 'Billete: blue compra <b>' + f2(TC_HOY.blue) + '</b>' : 'No se pudo leer el blue');
+  el.innerHTML = p.join(' · ') + ' <button class="btn x" id="bTC" type="button">Usar TC de hoy</button>';
+  $('#bTC').onclick = () => { if (tcEnSim()) { $$('[data-k="fx"],[data-k="fxBlue"]').forEach(i => { i.value = getP(S, i.dataset.k); }); calc(); guardarBorrador(); toast('TC actualizado'); } };
+}
+async function cargarTC(aplicar) {
+  try {
+    TC_HOY = await gas('cotizaciones');
+    if (aplicar && tcEnSim()) { $$('[data-k="fx"],[data-k="fxBlue"]').forEach(i => { i.value = getP(S, i.dataset.k); }); calc(); guardarBorrador(); }
+  } catch (e) { TC_HOY = null; }
+  pintarTC();
+}
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 2600); }
 function getP(o, p) { return p.split('.').reduce((a, k) => a?.[k], o); }
 function setP(o, p, v) { const ks = p.split('.'); const last = ks.pop(); ks.reduce((a, k) => a[k], o)[last] = v; }
@@ -1112,7 +1140,7 @@ document.addEventListener('click', async e => {
   else if (b.id === 'bFlete') { const opts = S.lineas.filter(l => l.grupo === 3); const cur = opts.findIndex(l => l.flete); opts.forEach(l => l.flete = false);
     const nx = opts[(cur + 1) % opts.length]; if (nx) nx.flete = true; renderLineas(); renderRapidos(); calc(); }
 });
-$('#bPreset').onclick = async () => { if (await pedirConfirmacion('Se reemplazan los datos actuales por la plantilla. ¿Seguir?')) { S = PRESETS[$('#preset').value](); S.objetivoPct = null; actualId = null; Q.numero = ''; Q.precio = S.precio; renderTarifas(); cargarFormSim(); sincronizarQDesdeSim(true); toast('Plantilla cargada'); } };
+$('#bPreset').onclick = async () => { if (await pedirConfirmacion('Se reemplazan los datos actuales por la plantilla. ¿Seguir?')) { S = PRESETS[$('#preset').value](); S.objetivoPct = null; tcEnSim(); actualId = null; Q.numero = ''; Q.precio = S.precio; renderTarifas(); cargarFormSim(); sincronizarQDesdeSim(true); toast('Plantilla cargada'); } };
 $('#dlgOk').textContent = 'Confirmar';
 $('#bGuardar').onclick = () => guardar(false);
 $('#objUsar').onclick = () => { const p = precioObjetivo(S, T, objetivoActual(), 'profit'); if (isFinite(p)) { S.precio = Math.round(p * 100) / 100; Q.precio = S.precio; cargarFormSim(); cargarFormQ(); toast('Precio actualizado'); } };
@@ -1183,6 +1211,7 @@ async function iniciar() {
     } catch (e) {}
   }
   cargarHist(); cargarVentas(false);
+  if (GAS) cargarTC(true);
 }
 iniciar();
 }

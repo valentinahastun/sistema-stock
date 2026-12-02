@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { cotizacionesHoy } from "@/lib/cotizaciones";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +46,10 @@ export async function POST(req: Request) {
       case "ventas":
         result = await llamar("sim_ventas_leer");
         if (!result) throw new Error("Todavía no llegaron los datos de VENTAS (los manda el robot cada 15 minutos).");
+        break;
+      case "cotizaciones":
+        await llamar("sim_init"); // solo con sesión
+        result = await cotizacionesHoy();
         break;
       default:
         return NextResponse.json({ error: "Función desconocida" }, { status: 400 });
