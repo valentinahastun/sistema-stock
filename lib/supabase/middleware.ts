@@ -38,8 +38,10 @@ export async function updateSession(request: NextRequest) {
   // /auth/callback tiene que poder abrirse sin sesión: ahí se crea la
   // sesión al volver del login con Google.
   const isAuthCallback = request.nextUrl.pathname.startsWith("/auth/");
+  // El robot (Apps Script) manda los packing list con su token, sin sesión
+  const isRobot = request.nextUrl.pathname === "/api/pl";
 
-  if (!user && !isLoginPage && !isAuthCallback) {
+  if (!user && !isLoginPage && !isAuthCallback && !isRobot) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);
