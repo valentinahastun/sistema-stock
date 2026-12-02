@@ -1,6 +1,6 @@
 // Tipo de cambio del día para el simulador:
 // - oficial: Banco Nación, cotización Divisas, Dólar U.S.A, compra (www.bna.com.ar/Personas)
-// - blue: dólar blue compra de finanzasargy.com (viene en los datos de la página)
+// - blue: dólar blue venta de finanzasargy.com (viene en los datos de la página)
 // Si una fuente no responde o cambia el formato, ese valor queda en null y se carga a mano.
 
 export type Cotizaciones = { oficial: number | null; fechaOficial: string | null; blue: number | null; blueActualizado: string | null };
@@ -22,7 +22,7 @@ export function leerBna(html: string): { oficial: number | null; fecha: string |
 
 export function leerBlue(html: string): { blue: number | null; actualizado: string | null } {
   const t = html.replace(/&quot;/g, '"');
-  const m = t.match(/"titulo":\[0,"D[oó]lar Blue"\][\s\S]{0,300}?"compra":\[0,"([\d.,]+)"\]/i);
+  const m = t.match(/"titulo":\[0,"D[oó]lar Blue"\][\s\S]{0,300}?"venta":\[0,"([\d.,]+)"\]/i);
   const u = t.match(/"titulo":\[0,"D[oó]lar Blue"\][\s\S]{0,400}?"lastUpdate":\[0,"([^"]+)"\]/i);
   return { blue: m ? num(m[1]) : null, actualizado: u?.[1] ?? null };
 }

@@ -712,7 +712,7 @@ const Store = {
 const guardarBorrador = () => Store.lsSet('borrador', { S, Q });
 
 
-// Tipo de cambio del día: oficial = BNA divisa comprador; billete = dólar blue compra (finanzasargy).
+// Tipo de cambio del día: oficial = BNA divisa comprador; billete = dólar blue venta (finanzasargy).
 // Se aplica al abrir el simulador y al cargar una plantilla; las simulaciones del historial
 // conservan el TC con el que se guardaron.
 let TC_HOY = null;
@@ -728,7 +728,7 @@ function pintarTC() {
   if (!TC_HOY) { el.innerHTML = ''; return; }
   const p = [];
   p.push(TC_HOY.oficial ? 'Oficial: BNA divisa compra ' + (TC_HOY.fechaOficial ? TC_HOY.fechaOficial + ' ' : '') + '<b>' + f2(TC_HOY.oficial) + '</b>' : 'No se pudo leer el BNA');
-  p.push(TC_HOY.blue ? 'Billete: blue compra <b>' + f2(TC_HOY.blue) + '</b>' : 'No se pudo leer el blue');
+  p.push(TC_HOY.blue ? 'Billete: blue venta <b>' + f2(TC_HOY.blue) + '</b>' : 'No se pudo leer el blue');
   el.innerHTML = p.join(' · ') + ' <button class="btn x" id="bTC" type="button">Usar TC de hoy</button>';
   $('#bTC').onclick = () => { if (tcEnSim()) { $$('[data-k="fx"],[data-k="fxBlue"]').forEach(i => { i.value = getP(S, i.dataset.k); }); calc(); guardarBorrador(); toast('TC actualizado'); } };
 }
