@@ -1155,7 +1155,7 @@ function leerCarpetas() {
   const ops = rpc('op_activas_token', { p_token: prop('TOKEN_SYNC') });
   const porCv = {};
   ops.forEach(o => (porCv[o.cv] = porCv[o.cv] || []).push(o));
-  const items = [], carpetas = [];
+  const items = [], carpetas = [], pls = {};
   const zona = 'America/Argentina/Buenos_Aires';
 
   Object.keys(porCv).forEach(cv => {
@@ -1216,6 +1216,7 @@ function leerCarpetas() {
                 d.pasos.forEach(p => items.push({ clave: o.clave, paso: p, detalle: nombre, url: a.getUrl(),
                   fecha: Utilities.formatDate(a.getDateCreated(), zona, 'yyyy-MM-dd') }));
             });
+            if (DOCS_DRIVE.some(d => d.re.test(nombre) && d.pasos.indexOf('doc_pl') >= 0)) notarPl(pls, o.clave, a, true);
           }
         }
       });
@@ -1255,6 +1256,7 @@ function leerCarpetas() {
           // El BL a veces se guarda con el número de booking (BUA0377068.pdf)
           if (nombraBooking(nombre, o.booking)) items.push({ clave: o.clave, paso: 'dr_bl', detalle: nombre, url: a.getUrl(),
             fecha: Utilities.formatDate(a.getDateCreated(), zona, 'yyyy-MM-dd') });
+          if (DRAFTS_DRIVE.some(d => d.paso === 'dr_pl' && d.re.test(nombre))) notarPl(pls, o.clave, a, false);
         }
         // Originales: "Docus Definitivos" / "Docus Originales", o una subcarpeta que quedó
         // con el mismo nombre "DOCUS EXPO" adentro de DOCUS EXPO (CV 26-131)
@@ -1271,6 +1273,7 @@ function leerCarpetas() {
             if (nombraBooking(nombre, o.booking)) pasos.push('doc_bl');
             // Cada original en Docus Definitivos cuenta también como su draft (BL, factura, peso y calidad, fito…)
             pasos.slice().forEach(p => { if (DR_DE_DOC[p] && pasos.indexOf(DR_DE_DOC[p]) < 0) pasos.push(DR_DE_DOC[p]); });
+            if (pasos.indexOf('doc_pl') >= 0) notarPl(pls, o.clave, a, true);
             pasos.forEach(paso => items.push({
               clave: o.clave, paso, detalle: nombre, url: a.getUrl(),
               fecha: Utilities.formatDate(a.getDateCreated(), zona, 'yyyy-MM-dd'),
@@ -1303,7 +1306,39 @@ function leerCarpetas() {
   const r = rpc('op_drive', { p_token: prop('TOKEN_SYNC'), p_items: envio, p_carpetas: carpetas });
   Logger.log('Carpetas encontradas: %s de %s operaciones · documentos vistos: %s · pasos marcados: %s',
     carpetas.length, ops.length, items.length, r.hitos);
+  try { enviarPls(pls); } catch (e) { Logger.log('PL: ' + e); }
   return r;
+}
+
+// Packing list de cada operación: la plataforma lee el peso neto del PDF y, si es igual
+// a las TN del contrato, da por resueltas las diferencias de arribo de las CP de ese CV.
+// Se prefiere el original (Docus Definitivos) al draft. Cada PDF se manda una sola vez.
+function notarPl(pls, clave, a, original) {
+  if (a.getMimeType() !== 'application/pdf') return;
+  const ya = pls[clave];
+  if (!ya || (original && !ya.original)) pls[clave] = { a, original };
+}
+
+function enviarPls(pls) {
+  const props = PropertiesService.getScriptProperties();
+  const vistos = JSON.parse(props.getProperty('PL_LEIDOS') || '{}');
+  let enviados = 0;
+  Object.keys(pls).forEach(clave => {
+    if (enviados >= 10) return;
+    const a = pls[clave].a;
+    const marca = a.getId() + '@' + a.getLastUpdated().getTime();
+    if (vistos[clave] === marca) return;
+    enviados++;
+    const r = UrlFetchApp.fetch('https://plataforma-argreen.vercel.app/api/pl', {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      payload: JSON.stringify({ token: prop('TOKEN_SYNC'), clave, nombre: a.getName(),
+        base64: Utilities.base64Encode(a.getBlob().getBytes()) }),
+    });
+    Logger.log('PL %s (%s): %s %s', clave, a.getName(), r.getResponseCode(), r.getContentText().slice(0, 200));
+    // 422 = el PDF no tiene el Net Weight: no se reintenta hasta que cambie el archivo
+    if (r.getResponseCode() < 300 || r.getResponseCode() === 422) vistos[clave] = marca;
+  });
+  props.setProperty('PL_LEIDOS', JSON.stringify(vistos));
 }
 
 function nombraBooking(nombre, booking) {
