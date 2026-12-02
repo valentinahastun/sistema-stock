@@ -300,14 +300,14 @@ async function aplicarCaida(
 // Un campo vacío queda sin dato.
 export async function guardarBolsas(
   loteId: string,
-  bolsas: { bolsas_25: number | null; bolsas_50: number | null; big_bags: number | null }
+  bolsas: { bolsas_25: number | null; bolsas_50: number | null; big_bags: number | null; bolsa25_tipo?: "lisa" | "argreen" | null }
 ): Promise<Resultado> {
   try {
     const perfil = await getPerfilActual();
     if (!perfil || perfil.rol !== "admin") {
       return { ok: false, error: "Solo el usuario administrador puede cargarlo." };
     }
-    for (const v of Object.values(bolsas)) {
+    for (const v of [bolsas.bolsas_25, bolsas.bolsas_50, bolsas.big_bags]) {
       if (v !== null && (!Number.isInteger(v) || v < 0)) {
         return { ok: false, error: "Las cantidades tienen que ser números enteros (sin decimales)." };
       }

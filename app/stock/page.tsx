@@ -30,7 +30,7 @@ export default async function StockPage({
         )
         .order("fecha_ingreso", { ascending: false }),
       supabase.from("movimientos_stock").select("lote_id, cantidad, tipo, lote_cp_id").in("tipo", ["descarte", "cubierto"]),
-      supabase.from("lotes").select("id, cv, bolsas_25, bolsas_50, big_bags, tipo_descarte, proceso_id, procesos!lotes_proceso_id_fkey(numero)"),
+      supabase.from("lotes").select("id, cv, bolsas_25, bolsas_50, big_bags, bolsa25_tipo, tipo_descarte, proceso_id, procesos!lotes_proceso_id_fkey(numero)"),
       supabase.from("movimientos_stock").select("planta_id, producto_id, cantidad, cv, bolsas_25, bolsas_50, big_bags, productores(nombre)").eq("tipo", "egreso").is("lote_id", null),
       // Lo que entró de cada lote a un proceso
       supabase.from("proceso_entradas").select("lote_id, cantidad, procesos(numero)"),
@@ -97,6 +97,7 @@ export default async function StockPage({
       caida_pct_estimada: l.caida_pct_estimada === null ? null : Number(l.caida_pct_estimada),
       descarte_real_tn: descartePorLote.get(l.lote_id) ?? 0,
       bolsas_25: bolsasPorLote.get(l.lote_id)?.bolsas_25 ?? null,
+      bolsa25_tipo: (bolsasPorLote.get(l.lote_id) as any)?.bolsa25_tipo ?? null,
       bolsas_50: bolsasPorLote.get(l.lote_id)?.bolsas_50 ?? null,
       big_bags: bolsasPorLote.get(l.lote_id)?.big_bags ?? null,
       cv: bolsasPorLote.get(l.lote_id)?.cv ?? null,

@@ -57,6 +57,8 @@ async function guardarTipoBolsa(id: string, cierre: CierreProceso) {
     .eq("id", id);
   // Si la base todavía no tiene la columna, no frena el cierre
   if (error && /bolsa25_tipo|bolsas_productor/.test(error.message)) return null;
+  // La mercadería procesada queda en ese tipo de bolsa
+  if (!error) await createClient().from("lotes").update({ bolsa25_tipo: tipo }).eq("proceso_id", id).is("tipo_descarte", null);
   return error ? `El proceso quedó cerrado, pero no se pudo guardar el tipo de bolsa: ${error.message}` : null;
 }
 const sinTipo = (c: CierreProceso) => {

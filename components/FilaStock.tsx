@@ -18,6 +18,7 @@ export type LoteDetalle = {
   caida_pct_estimada: number | null;
   descarte_real_tn?: number; // descarte ya cargado en el lote
   bolsas_25?: number | null; // bolsas de 25 kg
+  bolsa25_tipo?: "lisa" | "argreen" | null; // las de 25 kg: lisas o con marca Argreen
   bolsas_50?: number | null; // bolsas de 50 kg
   big_bags?: number | null;
   cv?: string | null; // CV al que está comprometido el lote
@@ -864,12 +865,14 @@ function CeldaBolsas({ lote, puedeEditar }: { lote: LoteDetalle; puedeEditar: bo
     bolsas_25: lote.bolsas_25 != null ? String(lote.bolsas_25) : "",
     bolsas_50: lote.bolsas_50 != null ? String(lote.bolsas_50) : "",
     big_bags: lote.big_bags != null ? String(lote.big_bags) : "",
+    bolsa25_tipo: lote.bolsa25_tipo ?? "",
   });
+  const t25 = lote.bolsa25_tipo === "argreen" ? " Argreen" : lote.bolsa25_tipo === "lisa" ? " lisas" : "";
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const partes = [
-    lote.bolsas_25 ? `${lote.bolsas_25.toLocaleString("es-AR")} × 25 kg` : null,
+    lote.bolsas_25 ? `${lote.bolsas_25.toLocaleString("es-AR")} × 25 kg${t25}` : null,
     lote.bolsas_50 ? `${lote.bolsas_50.toLocaleString("es-AR")} × 50 kg` : null,
     lote.big_bags ? `${lote.big_bags.toLocaleString("es-AR")} big bag${lote.big_bags === 1 ? "" : "s"}` : null,
   ].filter(Boolean);
@@ -886,7 +889,7 @@ function CeldaBolsas({ lote, puedeEditar }: { lote: LoteDetalle; puedeEditar: bo
   const quedan =
     sal && partes.length
       ? [
-          lote.bolsas_25 ? `${Math.max(0, lote.bolsas_25 - r(sal.b25)).toLocaleString("es-AR")} × 25 kg` : null,
+          lote.bolsas_25 ? `${Math.max(0, lote.bolsas_25 - r(sal.b25)).toLocaleString("es-AR")} × 25 kg${t25}` : null,
           lote.bolsas_50 ? `${Math.max(0, lote.bolsas_50 - r(sal.b50)).toLocaleString("es-AR")} × 50 kg` : null,
           lote.big_bags ? `${Math.max(0, lote.big_bags - r(sal.bb)).toLocaleString("es-AR")} big bags` : null,
         ].filter(Boolean)
@@ -894,7 +897,12 @@ function CeldaBolsas({ lote, puedeEditar }: { lote: LoteDetalle; puedeEditar: bo
 
   async function guardar() {
     const num = (s: string) => (s.trim() === "" ? null : Number(s));
-    const datos = { bolsas_25: num(valores.bolsas_25), bolsas_50: num(valores.bolsas_50), big_bags: num(valores.big_bags) };
+    const datos = {
+      bolsas_25: num(valores.bolsas_25),
+      bolsas_50: num(valores.bolsas_50),
+      big_bags: num(valores.big_bags),
+      bolsa25_tipo: (valores.bolsa25_tipo === "argreen" || valores.bolsa25_tipo === "lisa" ? valores.bolsa25_tipo : null) as "lisa" | "argreen" | null,
+    };
     setGuardando(true);
     setError(null);
     const r = await guardarBolsas(lote.lote_id, datos);
@@ -951,6 +959,16 @@ function CeldaBolsas({ lote, puedeEditar }: { lote: LoteDetalle; puedeEditar: bo
   return (
     <div className="flex flex-col gap-1">
       {campo("bolsas_25", "× 25 kg")}
+      <select
+        value={valores.bolsa25_tipo}
+        onChange={(e) => setValores((v) => ({ ...v, bolsa25_tipo: e.target.value }))}
+        className="border border-gray-300 rounded px-1 py-0.5 text-xs w-fit"
+        title="Las de 25 kg: lisas o con marca Argreen"
+      >
+        <option value="">25 kg: sin dato</option>
+        <option value="lisa">25 kg lisas</option>
+        <option value="argreen">25 kg Argreen</option>
+      </select>
       {campo("bolsas_50", "× 50 kg")}
       {campo("big_bags", "big bags")}
       <div className="flex items-center gap-2">
