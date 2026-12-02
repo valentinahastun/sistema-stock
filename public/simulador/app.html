@@ -296,7 +296,7 @@ const PRESETS = {
     nombre: 'Legumbres · Puerto Bs As', producto: '', tn: 24, pesoBolsa: 25, precio: '', fx: 1516,
     unidad: 'c20', tnUnidad: 24, deposito: 'CENSER', surveyor: 'ISB', provFum: 'ISB', fumigacion: 'Fosfuro',
     mantaGel: false, forrado: true, terminal: true, consolidacion: true, precinto: true,
-    merc: { tipo: 'procesada', precio: '', moneda: 'USD', unidad: 'tn', kgBolsa: 50, iva: 0,
+    merc: { tipo: 'procesada', precio: '', moneda: 'USD', unidad: 'tn', kgBolsa: 25, iva: 0,
       planta: 'Caballero', grano: 1, compra: '', fleteCampo: 0, proceso: 55, bolsasTN: 0, caida: 0, descarte: 0 },
     lineas: [
       L(1, 'Honorarios despachante', 0.8, 'USD', 'pct'),
@@ -371,7 +371,7 @@ function costoMercaderia(s, T) {
   if (m.tipo === 'natural') { const p = partesNatural(s, T); return { total: p.reduce((a, x) => a + x[1], 0), nota: 'Natural' }; }
   let v = m.precio / (1 + (m.iva || 0) / 100);
   if (m.moneda === 'ARS') v /= s.fx;
-  if (m.unidad === 'bolsa') v *= 1000 / (m.kgBolsa || 50);
+  if (m.unidad === 'bolsa') v *= 1000 / (m.kgBolsa || 25);
   return { total: v, nota: m.unidad === 'bolsa' ? `${m.moneda} ${fmt(m.precio)} / bolsa ${m.kgBolsa} kg${m.iva ? ' (sin IVA ' + m.iva + '%)' : ''}` : 'Procesada' };
 }
 
