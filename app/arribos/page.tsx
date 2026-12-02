@@ -40,6 +40,9 @@ export default async function ArribosPage() {
   const esAdmin = perfil?.rol === "admin";
   const desde = new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10);
 
+  // Las diferencias de un CV que igual se cargó completo (PL, factura y BL hechos) se resuelven solas
+  await Promise.resolve(createClient().rpc("arribos_resolver_por_carga")).catch(() => null);
+
   const { data } = await createClient()
     .from("movimientos_stock")
     .select(
