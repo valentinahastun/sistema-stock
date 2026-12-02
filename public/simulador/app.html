@@ -293,11 +293,11 @@ function L(grupo, concepto, valor, moneda, base, extra) { return Object.assign({
 
 const PRESETS = {
   bsas: () => ({
-    nombre: 'Legumbres · Puerto Bs As', producto: 'Poroto Cranberry', tn: 24, pesoBolsa: 25, precio: 980, fx: 1516,
-    unidad: 'c40', tnUnidad: 24, deposito: 'CENSER', surveyor: 'ISB', provFum: 'ISB', fumigacion: 'Fosfuro',
+    nombre: 'Legumbres · Puerto Bs As', producto: '', tn: 24, pesoBolsa: 25, precio: '', fx: 1516,
+    unidad: 'c20', tnUnidad: 24, deposito: 'CENSER', surveyor: 'ISB', provFum: 'ISB', fumigacion: 'Fosfuro',
     mantaGel: false, forrado: true, terminal: true, consolidacion: true, precinto: true,
-    merc: { tipo: 'procesada', precio: 670, moneda: 'USD', unidad: 'tn', kgBolsa: 50, iva: 0,
-      planta: 'Caballero', grano: 1, compra: 0, fleteCampo: 0, proceso: 55, bolsasTN: 0, caida: 0, descarte: 0 },
+    merc: { tipo: 'procesada', precio: '', moneda: 'USD', unidad: 'tn', kgBolsa: 50, iva: 0,
+      planta: 'Caballero', grano: 1, compra: '', fleteCampo: 0, proceso: 55, bolsasTN: 0, caida: 0, descarte: 0 },
     lineas: [
       L(1, 'Honorarios despachante', 0.8, 'USD', 'pct'),
       L(1, 'Gastos operativos', 30, 'USD', 'op'),
@@ -307,14 +307,14 @@ const PRESETS = {
       L(1, 'CO + Fito (variable)', 300, 'ARS', 'tn'),
       L(1, 'Scanner', 6000, 'ARS', 'unidad'),
       L(2, 'Comisión de compra', 10, 'USD', 'tn'),
-      L(2, 'Flete planta → Bs As', 90000, 'ARS', 'tn'),
+      L(2, 'Flete planta → Bs As', '', 'ARS', 'tn'),
       L(2, 'Impresión de etiquetas', 18.5, 'ARS', 'bolsa'),
       L(2, 'Etiquetado', 20, 'ARS', 'bolsa'),
       L(3, 'Envío de documentos', 100000, 'ARS', 'op'),
       L(3, 'Gastos financieros', 0, 'USD', 'op'),
       L(3, 'Comisión broker', 2, 'USD', 'pct'),
       L(3, 'Gastos locales marítima', 620, 'USD', 'op'),
-      L(3, 'Flete marítimo', 1600, 'USD', 'unidad', { flete: true }),
+      L(3, 'Flete marítimo', '', 'USD', 'unidad', { flete: true }),
       L(3, 'Gastos BL marítima', 65, 'USD', 'op'),
       L(4, 'Cable', 0, 'USDb', 'pctv'),
       L(4, 'Comisión trader', 0, 'USDb', 'tn')
@@ -322,19 +322,18 @@ const PRESETS = {
   }),
   chile: () => {
     const s = PRESETS.bsas();
-    Object.assign(s, { nombre: 'Legumbres · Chile', producto: 'Poroto Alubia', tn: 48, precio: 1070, fx: 1504, unidad: 'c20',
+    Object.assign(s, { nombre: 'Legumbres · Chile', producto: '', tn: 48, precio: '', fx: 1504, unidad: 'c20',
       provFum: 'BIOFIX', terminal: false, overrides: { consolidacion: 500 } });
-    s.merc.precio = 750;
     const set = (c, v) => { s.lineas.find(l => l.concepto === c).valor = v; };
-    set('Flete planta → Bs As', 30000); set('Scanner', 0); set('Comisión broker', 0);
-    set('Gastos locales marítima', 0); set('Flete marítimo', 5400); s.lineas.find(l => l.flete).concepto = 'Flete internacional'; set('Gastos BL marítima', 0);
+    set('Flete planta → Bs As', ''); set('Scanner', 0); set('Comisión broker', 0);
+    set('Gastos locales marítima', 0); set('Flete marítimo', ''); s.lineas.find(l => l.flete).concepto = 'Flete internacional'; set('Gastos BL marítima', 0);
     return s;
   },
   azucar: () => ({
-    nombre: 'Azúcar · camión', producto: 'Azúcar', tn: 27.5, pesoBolsa: 25, precio: 605, fx: 1529,
+    nombre: 'Azúcar · camión', producto: 'Azúcar', tn: 27.5, pesoBolsa: 25, precio: '', fx: 1529,
     unidad: 'camion', tnUnidad: 27.5, deposito: 'CENSER', surveyor: 'Ninguno', provFum: 'ISB', fumigacion: 'Ninguno',
     mantaGel: false, forrado: false, terminal: false, consolidacion: false, precinto: false,
-    merc: { tipo: 'procesada', precio: 36000, moneda: 'ARS', unidad: 'bolsa', kgBolsa: 50, iva: 21,
+    merc: { tipo: 'procesada', precio: '', moneda: 'ARS', unidad: 'bolsa', kgBolsa: 50, iva: 21,
       planta: 'Caballero', grano: 0, compra: 0, fleteCampo: 0, proceso: 0, bolsasTN: 0, caida: 0, descarte: 0 },
     lineas: [
       L(1, 'Honorarios despachante', 0.6, 'USD', 'pct'),
@@ -345,10 +344,10 @@ const PRESETS = {
       L(2, 'Etiquetado', 50, 'USD', 'unidad'),
       L(2, 'Carga / descarga camión', 0, 'USD', 'bolsa'),
       L(3, 'Consolidado', 180, 'USD', 'unidad'),
-      L(3, 'Flete interno (300 ARS / bolsa 50 kg)', 6000, 'ARS', 'tn'),
+      L(3, 'Flete interno (300 ARS / bolsa 50 kg)', '', 'ARS', 'tn'),
       L(3, 'Ingreso zona primaria', 35, 'USD', 'unidad'),
       L(3, 'Balanza fiscal', 15, 'USD', 'unidad'),
-      L(3, 'Flete internacional', 3100, 'USD', 'unidad', { flete: true })
+      L(3, 'Flete internacional', '', 'USD', 'unidad', { flete: true })
     ], overrides: {}
   })
 };
@@ -1079,7 +1078,7 @@ function renderTarifas() {
     Object.entries(V.plantas).map(([p, v]) => `<tr><td>Planta ${esc(p)} · cualquier grano / alubia-garbanzo (USD/TN)</td><td><div class="row">${n(`plantas.${p}.0`, v[0])}${n(`plantas.${p}.1`, v[1])}</div></td></tr>`).join('') + '</tbody>';
   $('#tObj').innerHTML = '<tbody>' + Object.entries(V.objetivosPct || {}).map(([p, v]) => `<tr><td>${esc(p)}</td><td>${n(`objetivosPct.${p}`, v)} %</td></tr>`).join('') + '</tbody>';
   $('#tNcm').innerHTML = '<tbody>' + Object.entries(V.ncm).map(([p, v]) => `<tr><td>${esc(p)}</td><td><input data-tn2="${esc(p)}" value="${esc(v)}" style="max-width:220px"${ro}></td></tr>`).join('') + '</tbody>';
-  $('#selProd').innerHTML = Object.keys(T.ncm).map(p => `<option>${esc(p)}</option>`).join('');
+  $('#selProd').innerHTML = '<option value="">Elegí el producto…</option>' + Object.keys(T.ncm).map(p => `<option>${esc(p)}</option>`).join('');
   $('#selPlanta').innerHTML = Object.keys(T.plantas).map(p => `<option>${esc(p)}</option>`).join('');
   $('#selProd').value = S.producto; $('#selPlanta').value = S.merc.planta;
   estadoTarifas();
@@ -1178,14 +1177,10 @@ function mezclarTarifas(t) {
 }
 async function iniciar() {
   T = mezclarTarifas(Store.lsGet('tarifas', null)); tMeta = Store.lsGet('tarifasMeta', null);
-  const bor = Store.lsGet('borrador', null); if (bor?.S?.lineas) { S = bor.S; S.producto = renProd(S.producto); Q = { ...Q, ...bor.Q }; }
-  // Valores estándar que cambiaron: la simulación en curso los toma si todavía tenía el valor viejo
-  // (las del historial quedan como se guardaron)
-  const CAMBIOS = [['Movilidad y formulario', 49, 47], ['CO + Fito (fijo)', 93000, 125000]];
-  if (bor?.S?.lineas) for (const [c, viejo, nuevo] of CAMBIOS) S.lineas.forEach(l => { if (l.concepto === c && +l.valor === viejo) l.valor = nuevo; });
+  // Cada vez que se abre arranca una cotización nueva, en blanco (lo guardado está en Historial)
   ajustes = Store.lsGet('ajustes', ajustes); VENTAS = Store.lsGet('ventas', null); FIJOS = Store.lsGet('fijos', []);
   aplicarModo(Store.lsGet('modo', innerWidth < 700 ? 'rapido' : 'completo'));
-  renderTarifas(); cargarFormSim(); sincronizarQDesdeSim(!bor); cargarFormQ(); ir(location.hash.slice(1) || 'simular');
+  renderTarifas(); cargarFormSim(); sincronizarQDesdeSim(true); cargarFormQ(); ir(location.hash.slice(1) || 'simular');
   if (GAS) {
     try {
       const r = await gas('init');
