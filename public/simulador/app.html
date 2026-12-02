@@ -154,8 +154,9 @@ input:disabled,select:disabled{opacity:.75;cursor:not-allowed}
   <div class="f">
    <label>Unidad<select data-k="unidad"><option value="c20">Contenedor 20'</option><option value="c40">Contenedor 40'</option><option value="camion">Camión</option></select></label>
    <label>TN por unidad<input type="text" inputmode="decimal" autocomplete="off" data-k="tnUnidad"></label>
-   <label class="adv">Depósito fiscal<select data-k="deposito"><option>CENSER</option><option>SAN MARTIN</option><option>DEFIBE</option></select></label>
-   <label class="adv">Surveyor peso + calidad<select data-k="surveyor"><option>ISB</option><option>OPERAGRO</option><option>BIOFIX</option><option>Ninguno</option></select></label>
+   <label class="adv">Depósito fiscal<select data-k="deposito"><option>CENSER</option><option>SAN MARTIN</option><option>DEFIBE</option><option>CONTROL UNION</option></select></label>
+   <label class="adv">Surveyor peso + calidad<select data-k="surveyor"><option>ISB</option><option>OPERAGRO</option><option>BIOFIX</option><option value="TUCUMAN">Tucumán (por jornada)</option><option>Ninguno</option></select></label>
+   <label class="adv">Jornadas de carga (surveyor Tucumán)<input type="text" inputmode="decimal" autocomplete="off" data-k="jornadas" placeholder="1"></label>
    <label class="adv">Proveedor fumigación<select data-k="provFum"><option>ISB</option><option>BIOFIX</option><option>OPERAGRO</option></select></label>
    <label class="adv">Fumigación<select data-k="fumigacion"><option>Fosfuro</option><option>Bromuro</option><option>Ninguno</option></select></label>
   </div>
@@ -266,7 +267,8 @@ const TARIFAS_BASE = {
   deposito: {
     CENSER:       { moneda: 'USD', c20: 835, c40: 955, camion: 640, precinto: 5000 },
     'SAN MARTIN': { moneda: 'ARS', c20: 1335600, c40: 1335600, camion: 0, precinto: 10000 },
-    DEFIBE:       { moneda: 'USD', c20: 820, c40: 820, camion: 0, precinto: 36000 }
+    DEFIBE:       { moneda: 'USD', c20: 820, c40: 820, camion: 0, precinto: 36000 },
+    'CONTROL UNION': { moneda: 'USD', c20: 500, c40: 0, camion: 0, precinto: 0 }
   },
   surveyor: {
     'Peso + Calidad': { ISB: [150, 180], OPERAGRO: [70, 70], BIOFIX: [0, 0] },
@@ -276,6 +278,8 @@ const TARIFAS_BASE = {
     Forrado:          { ISB: [50, 80], OPERAGRO: [0, 0], BIOFIX: [35, 60] }
   },
   paqueteISB: { c20_1a4: 200, c20_5mas: 165, c40: 330 },
+  // Surveyor en Tucumán: USD por jornada de carga, sin importar cuántos contenedores
+  surveyorJornada: { TUCUMAN: 450 },
   terminal: [510, 620],
   plantas: { Legucer: [60, 60], Caballero: [60, 55] },
   objetivosPct: { Garbanzo: 7, 'Poroto Mungo': 7, 'Poroto Adzuki': 7, 'Poroto Negro': 7, 'Poroto Alubia': 7, 'Poroto Light': 7, 'Poroto Dark': 7, 'Poroto Cranberry': 7, 'Azúcar': 7 },
@@ -323,7 +327,9 @@ const PRESETS = {
   chile: () => {
     const s = PRESETS.bsas();
     Object.assign(s, { nombre: 'Legumbres · Chile', producto: '', tn: 48, precio: '', fx: 1504, unidad: 'c20',
-      provFum: 'BIOFIX', terminal: false, overrides: { consolidacion: 500 } });
+      // Chile: consolida Control Union, Biofix acondiciona (forrado) y fumiga, surveyor en Tucumán por jornada
+      deposito: 'CONTROL UNION', surveyor: 'TUCUMAN', jornadas: 1, provFum: 'BIOFIX', fumigacion: 'Fosfuro', forrado: true,
+      terminal: false, overrides: {} });
     const set = (c, v) => { s.lineas.find(l => l.concepto === c).valor = v; };
     set('Flete planta → Bs As', ''); set('Scanner', 0); set('Comisión broker', 0);
     set('Gastos locales marítima', 0); set('Flete marítimo', ''); s.lineas.find(l => l.flete).concepto = 'Flete internacional'; set('Gastos BL marítima', 0);
@@ -411,7 +417,10 @@ function calcular(s, T, precioOverride) {
     const v = s.unidad === 'c40' ? P.c40 : (unidades >= 5 ? P.c20_5mas : P.c20_1a4);
     add(0, 'Paquete ISB', `Peso + calidad + fosfuro + acondicionamiento · USD ${fmt(v, 0)} × ${unidades}`, porUnidad(v), 'paquete');
   } else {
-    if (s.surveyor !== 'Ninguno') add(0, 'Surveyor peso + calidad', `${s.surveyor} ${uLabel} · USD ${fmt(sv('Peso + Calidad', s.surveyor), 0)} × ${unidades}`, porUnidad(sv('Peso + Calidad', s.surveyor)), 'surveyor');
+    if (s.surveyor === 'TUCUMAN') {
+      const j = +s.jornadas || 1, v = (T.surveyorJornada || {}).TUCUMAN || 0;
+      add(0, 'Surveyor peso + calidad', `Tucumán · USD ${fmt(v, 0)} × ${j} jornada${j === 1 ? '' : 's'}`, v * j / tn, 'surveyor');
+    } else if (s.surveyor !== 'Ninguno') add(0, 'Surveyor peso + calidad', `${s.surveyor} ${uLabel} · USD ${fmt(sv('Peso + Calidad', s.surveyor), 0)} × ${unidades}`, porUnidad(sv('Peso + Calidad', s.surveyor)), 'surveyor');
     if (s.fumigacion !== 'Ninguno') add(0, 'Fumigación ' + s.fumigacion.toLowerCase(), `${s.provFum} ${uLabel} · USD ${fmt(sv(s.fumigacion, s.provFum), 0)} × ${unidades}`, porUnidad(sv(s.fumigacion, s.provFum)), 'fumigacion');
     if (s.forrado) add(0, 'Forrado', `${s.provFum} ${uLabel} · USD ${fmt(sv('Forrado', s.provFum), 0)} × ${unidades}`, porUnidad(sv('Forrado', s.provFum)), 'forrado');
   }
