@@ -778,7 +778,7 @@ function renderLineas() {
       h += `<div class="ln" data-id="${l.id}">
         <input class="c" data-l="concepto" value="${esc(l.concepto)}" aria-label="Concepto">
         <input type="text" inputmode="decimal" autocomplete="off" data-l="valor" value="${esc(l.valor)}" aria-label="Valor">
-        <select class="m" data-l="moneda" aria-label="Moneda">${opt([['USD', 'USD'], ['ARS', 'ARS'], ['USDb', 'USD billete']], l.moneda)}</select>
+        <select class="m" data-l="moneda" aria-label="Moneda">${/^pct/.test(l.base) ? opt([['USD', '%'], ['USDb', '% billete']], l.moneda === 'USDb' ? 'USDb' : 'USD') : opt([['USD', 'USD'], ['ARS', 'ARS'], ['USDb', 'USD billete']], l.moneda)}</select>
         <select data-l="base" aria-label="Base">${opt(bases, l.base)}</select>
         <button class="btn x" data-del="${l.id}" aria-label="Quitar ${esc(l.concepto)}">✕</button>
         <div class="tn" data-tn="${l.id}"></div></div>`;
@@ -1124,6 +1124,7 @@ document.addEventListener('input', e => {
   else if (el.dataset.o) { S.overrides = S.overrides || {}; if (el.value === '') delete S.overrides[el.dataset.o]; else S.overrides[el.dataset.o] = num(el.value); calc(); }
   else if (el.dataset.ql) { const l = S.lineas.find(x => x.id === el.dataset.ql); if (l) { l.valor = num(el.value); const li = $(`.ln[data-id="${l.id}"] [data-l=valor]`); if (li) li.value = el.value; } calc(); }
   else if (el.dataset.l) { const l = S.lineas.find(x => x.id === el.closest('.ln').dataset.id); l[el.dataset.l] = el.dataset.l === 'valor' ? num(el.value) : el.value;
+    if (el.dataset.l === 'base') { if (/^pct/.test(l.base) && l.moneda === 'ARS') l.moneda = 'USD'; renderLineas(); }
     syncRapidos(); if (el.dataset.l !== 'valor') renderRapidos(); calc(); }
   else if (el.dataset.q) { Q[el.dataset.q] = el.type === 'checkbox' ? el.checked : el.value; if (el.dataset.q === 'cliente') autocompletarCliente(); renderCotizar(); guardarBorrador(); }
   else if (el.dataset.t) { const ks = el.dataset.t.split('.'); const last = ks.pop(); if (!puedeEditar) return; Td ??= clone(T); const o = ks.reduce((a, k) => a[k] ??= (isNaN(+last) ? {} : [0, 0]), Td); o[last] = el.tagName === 'SELECT' ? el.value : num(el.value); estadoTarifas(); }
