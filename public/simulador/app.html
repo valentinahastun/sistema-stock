@@ -1179,6 +1179,10 @@ function mezclarTarifas(t) {
 async function iniciar() {
   T = mezclarTarifas(Store.lsGet('tarifas', null)); tMeta = Store.lsGet('tarifasMeta', null);
   const bor = Store.lsGet('borrador', null); if (bor?.S?.lineas) { S = bor.S; S.producto = renProd(S.producto); Q = { ...Q, ...bor.Q }; }
+  // Valores estándar que cambiaron: la simulación en curso los toma si todavía tenía el valor viejo
+  // (las del historial quedan como se guardaron)
+  const CAMBIOS = [['Movilidad y formulario', 49, 47], ['CO + Fito (fijo)', 93000, 125000]];
+  if (bor?.S?.lineas) for (const [c, viejo, nuevo] of CAMBIOS) S.lineas.forEach(l => { if (l.concepto === c && +l.valor === viejo) l.valor = nuevo; });
   ajustes = Store.lsGet('ajustes', ajustes); VENTAS = Store.lsGet('ventas', null); FIJOS = Store.lsGet('fijos', []);
   aplicarModo(Store.lsGet('modo', innerWidth < 700 ? 'rapido' : 'completo'));
   renderTarifas(); cargarFormSim(); sincronizarQDesdeSim(!bor); cargarFormQ(); ir(location.hash.slice(1) || 'simular');
