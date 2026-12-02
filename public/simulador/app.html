@@ -154,7 +154,7 @@ input:disabled,select:disabled{opacity:.75;cursor:not-allowed}
   <div class="f">
    <label>Unidad<select data-k="unidad"><option value="c20">Contenedor 20'</option><option value="c40">Contenedor 40'</option><option value="camion">Camión</option></select></label>
    <label>TN por unidad<input type="text" inputmode="decimal" autocomplete="off" data-k="tnUnidad"></label>
-   <label class="adv">Depósito fiscal<select data-k="deposito"><option>CENSER</option><option>SAN MARTIN</option><option>DEFIBE</option><option>CONTROL UNION</option></select></label>
+   <label class="adv">Depósito fiscal<select data-k="deposito" id="selDep"><option>CENSER</option><option>SAN MARTIN</option><option>DEFIBE</option><option>CONTROL UNION</option><option>GRUPO PAZ</option></select></label>
    <label class="adv">Surveyor peso + calidad<select data-k="surveyor"><option>ISB</option><option>OPERAGRO</option><option>BIOFIX</option><option value="TUCUMAN">Tucumán (por jornada)</option><option>Ninguno</option></select></label>
    <label class="adv">Jornadas de carga (surveyor Tucumán)<input type="text" inputmode="decimal" autocomplete="off" data-k="jornadas" placeholder="1"></label>
    <label class="adv">Proveedor fumigación<select data-k="provFum"><option>ISB</option><option>BIOFIX</option><option>OPERAGRO</option></select></label>
@@ -268,7 +268,8 @@ const TARIFAS_BASE = {
     CENSER:       { moneda: 'USD', c20: 835, c40: 955, camion: 640, precinto: 5000 },
     'SAN MARTIN': { moneda: 'ARS', c20: 1335600, c40: 1335600, camion: 0, precinto: 10000 },
     DEFIBE:       { moneda: 'USD', c20: 820, c40: 820, camion: 0, precinto: 36000 },
-    'CONTROL UNION': { moneda: 'USD', c20: 500, c40: 0, camion: 0, precinto: 0 }
+    'CONTROL UNION': { moneda: 'USD', c20: 500, c40: 0, camion: 0, precinto: 0 },
+    'GRUPO PAZ':     { moneda: 'USD', c20: 0, c40: 0, camion: 180, precinto: 0 }
   },
   surveyor: {
     'Peso + Calidad': { ISB: [150, 180], OPERAGRO: [70, 70], BIOFIX: [0, 0] },
@@ -337,8 +338,8 @@ const PRESETS = {
   },
   azucar: () => ({
     nombre: 'Azúcar · camión', producto: 'Azúcar', tn: 27.5, pesoBolsa: 25, precio: '', fx: 1529,
-    unidad: 'camion', tnUnidad: 27.5, deposito: 'CENSER', surveyor: 'Ninguno', provFum: 'ISB', fumigacion: 'Ninguno',
-    mantaGel: false, forrado: false, terminal: false, consolidacion: false, precinto: false,
+    unidad: 'camion', tnUnidad: 27.5, deposito: 'GRUPO PAZ', surveyor: 'Ninguno', provFum: 'ISB', fumigacion: 'Ninguno',
+    mantaGel: false, forrado: false, terminal: false, consolidacion: true, precinto: false,
     merc: { tipo: 'procesada', precio: '', moneda: 'ARS', unidad: 'bolsa', kgBolsa: 50, iva: 21,
       planta: 'Caballero', grano: 0, compra: 0, fleteCampo: 0, proceso: 0, bolsasTN: 0, caida: 0, descarte: 0 },
     lineas: [
@@ -349,7 +350,6 @@ const PRESETS = {
       L(2, 'Bolsas de salida', 0.08, 'USD', 'bolsa'),
       L(2, 'Etiquetado', 50, 'USD', 'unidad'),
       L(2, 'Carga / descarga camión', 0, 'USD', 'bolsa'),
-      L(3, 'Consolidado', 180, 'USD', 'unidad'),
       L(3, 'Flete interno (300 ARS / bolsa 50 kg)', '', 'ARS', 'tn'),
       L(3, 'Ingreso zona primaria', 35, 'USD', 'unidad'),
       L(3, 'Balanza fiscal', 15, 'USD', 'unidad'),
@@ -1089,7 +1089,8 @@ function renderTarifas() {
   $('#tNcm').innerHTML = '<tbody>' + Object.entries(V.ncm).map(([p, v]) => `<tr><td>${esc(p)}</td><td><input data-tn2="${esc(p)}" value="${esc(v)}" style="max-width:220px"${ro}></td></tr>`).join('') + '</tbody>';
   $('#selProd').innerHTML = '<option value="">Elegí el producto…</option>' + Object.keys(T.ncm).map(p => `<option>${esc(p)}</option>`).join('');
   $('#selPlanta').innerHTML = Object.keys(T.plantas).map(p => `<option>${esc(p)}</option>`).join('');
-  $('#selProd').value = S.producto; $('#selPlanta').value = S.merc.planta;
+  $('#selDep').innerHTML = Object.keys(T.deposito).map(d => `<option>${esc(d)}</option>`).join('');
+  $('#selProd').value = S.producto; $('#selPlanta').value = S.merc.planta; $('#selDep').value = S.deposito;
   estadoTarifas();
 }
 async function estadoTarifas() {
