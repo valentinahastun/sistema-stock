@@ -2,6 +2,8 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getPerfilActual } from "@/lib/supabase/profile";
 import FiltroStock from "@/components/FiltroStock";
+import FiltroCp from "@/components/FiltroCp";
+import { coincideCp } from "@/lib/buscarCp";
 import BotonEliminarMovimiento from "@/components/BotonEliminarMovimiento";
 import CeldaCvEgreso from "@/components/CeldaCvEgreso";
 import CeldaProductorEgreso from "@/components/CeldaProductorEgreso";
@@ -15,7 +17,7 @@ function nombreDe(rel: Rel): string {
 export default async function EgresosPage({
   searchParams,
 }: {
-  searchParams: { planta_id?: string; producto_id?: string };
+  searchParams: { planta_id?: string; producto_id?: string; cp?: string };
 }) {
   const supabase = createClient();
   const perfil = await getPerfilActual();
@@ -24,15 +26,18 @@ export default async function EgresosPage({
   const [{ data: plantas }, { data: productos }, { data: movimientos }, { data: productores }] = await Promise.all([
     supabase.from("plantas").select("id, nombre").order("nombre"),
     supabase.from("productos").select("id, nombre").order("nombre"),
-    supabase
-      .from("movimientos_stock")
-      .select(
-        "id, tipo, cantidad, fecha, motivo, observaciones, cv, controlo_carga, bolsas_25, bolsas_50, big_bags, numero_cp, transportista, chofer, patente, destino, planta_id, producto_id, productor_id, plantas(nombre), productos(nombre), productores(nombre), lotes!lote_id(planta_id, producto_id, cv, plantas(nombre), productos(nombre), productores(nombre)), destino_lote:lotes!lote_destino_id(plantas(nombre))"
-      )
-      .in("tipo", ["egreso", "traslado"])
-      .is("proceso_id", null)
-      .order("fecha", { ascending: false })
-      .limit(300),
+    // (si la base todavía no tiene la CP guardada, se lee sin ella; buscando una CP se mira más atrás)
+    ((conCp: boolean) => {
+      const consulta = (c: boolean) =>
+        supabase
+          .from("movimientos_stock")
+          .select((c ? "cp_url, " : "") + "id, tipo, cantidad, fecha, motivo, observaciones, cv, controlo_carga, bolsas_25, bolsas_50, big_bags, numero_cp, transportista, chofer, patente, destino, planta_id, producto_id, productor_id, plantas(nombre), productos(nombre), productores(nombre), lotes!lote_id(planta_id, producto_id, cv, plantas(nombre), productos(nombre), productores(nombre)), destino_lote:lotes!lote_destino_id(plantas(nombre))")
+          .in("tipo", ["egreso", "traslado"])
+          .is("proceso_id", null)
+          .order("fecha", { ascending: false })
+          .limit(searchParams.cp ? 5000 : 300);
+      return consulta(conCp).then((r) => (r.error && /cp_url/.test(r.error.message) ? consulta(false) : r));
+    })(true),
     supabase.from("productores").select("nombre").order("nombre"),
   ]);
   const nombresProductores = (productores ?? []).map((p) => p.nombre as string);
@@ -51,6 +56,7 @@ export default async function EgresosPage({
     bolsas_50: number | null;
     big_bags: number | null;
     numero_cp: string | null;
+    cp_url?: string | null;
     transportista: string | null;
     chofer: string | null;
     patente: string | null;
@@ -101,6 +107,9 @@ export default async function EgresosPage({
   if (searchParams.producto_id) {
     filas = filas.filter((f) => datosFila(f).producto_id === searchParams.producto_id);
   }
+  if (searchParams.cp) {
+    filas = filas.filter((f) => coincideCp(f.numero_cp, searchParams.cp));
+  }
 
   // Los traslados entre plantas se ven en la lista pero no suman como salidas
   const cantTraslados = filas.filter((f) => f.tipo === "traslado").length;
@@ -140,13 +149,16 @@ export default async function EgresosPage({
         Egresos
       </h1>
 
-      <FiltroStock
-        plantas={plantas ?? []}
-        productos={productos ?? []}
-        plantaSeleccionada={searchParams.planta_id ?? ""}
-        productoSeleccionado={searchParams.producto_id ?? ""}
-        basePath="/egresos"
-      />
+      <div className="flex flex-wrap gap-3">
+        <FiltroStock
+          plantas={plantas ?? []}
+          productos={productos ?? []}
+          plantaSeleccionada={searchParams.planta_id ?? ""}
+          productoSeleccionado={searchParams.producto_id ?? ""}
+          basePath="/egresos"
+        />
+        <FiltroCp valor={searchParams.cp ?? ""} />
+      </div>
 
       <div className="bg-white rounded-lg shadow mt-4 overflow-x-auto">
         <table className="w-full text-sm">
@@ -187,6 +199,11 @@ export default async function EgresosPage({
                   </td>
                   <td className="px-4 py-2 text-xs text-gray-600">
                     {f.numero_cp && <div>CP {f.numero_cp}</div>}
+                    {f.cp_url && (
+                      <a href={f.cp_url} target="_blank" rel="noreferrer" className="text-brand-navy underline">
+                        Ver CP
+                      </a>
+                    )}
                     {(f.transportista || f.chofer || f.patente) && (
                       <div className="text-gray-400">
                         {[f.transportista, f.chofer, f.patente].filter(Boolean).join(" · ")}

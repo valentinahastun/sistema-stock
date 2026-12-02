@@ -24,6 +24,12 @@ function bolsasDe(formData: FormData) {
   };
   return { bolsas_25: n("bolsas_25"), bolsas_50: n("bolsas_50"), big_bags: n("big_bags") };
 }
+// La CP (PDF o foto) que se subió al cargar el movimiento
+function cpDe(formData: FormData) {
+  const u = String(formData.get("cp_url") || "").trim();
+  return u ? { cp_url: u } : {};
+}
+
 // Las de 25 kg de una salida: lisas o con marca Argreen (para el stock de bolsas)
 function tipo25De(formData: FormData) {
   const t = String(formData.get("bolsa25_tipo") || "");
@@ -101,14 +107,21 @@ export async function crearIngreso(formData: FormData): Promise<Resultado> {
       return { ok: false, error: errorLote?.message ?? "No se pudo crear el lote." };
     }
 
-    const { error: errorMov } = await supabase.from("movimientos_stock").insert({
+    const filaIngreso: Record<string, unknown> = {
       lote_id: lote.id,
       tipo: "ingreso",
       cantidad,
       fecha: fecha_ingreso,
       observaciones,
       ...(controlo_carga ? { controlo_carga } : {}),
-    });
+      ...cpDe(formData),
+    };
+    let { error: errorMov } = await supabase.from("movimientos_stock").insert(filaIngreso);
+    // Si la base todavía no tiene la columna de la CP guardada, se guarda sin ella
+    if (errorMov && /cp_url/.test(errorMov.message)) {
+      const { cp_url: _c, ...sinCp } = filaIngreso;
+      ({ error: errorMov } = await supabase.from("movimientos_stock").insert(sinCp));
+    }
 
     if (errorMov) {
       return { ok: false, error: errorMov.message };
@@ -276,13 +289,14 @@ export async function crearEgreso(formData: FormData): Promise<Resultado> {
       cv,
       ...bolsasDe(formData),
       ...tipo25De(formData),
+      ...cpDe(formData),
       ...(arriboDe(formData) ?? {}),
       ...(controlo_carga ? { controlo_carga } : {}),
     };
     let { error } = await supabase.from("movimientos_stock").insert(filaEgreso);
     // Si la base todavía no tiene la columna del tipo de bolsa, se guarda sin ella
-    if (error && /bolsa25_tipo|bolsas_productor/.test(error.message)) {
-      const { bolsa25_tipo: _t, bolsas_productor: _p, ...sinTipo } = filaEgreso;
+    if (error && /bolsa25_tipo|bolsas_productor|cp_url/.test(error.message)) {
+      const { bolsa25_tipo: _t, bolsas_productor: _p, cp_url: _c, ...sinTipo } = filaEgreso;
       ({ error } = await supabase.from("movimientos_stock").insert(sinTipo));
     }
 

@@ -6,6 +6,7 @@ import { crearDesdeCp } from "@/app/catalogos/actions";
 import { normalizarCv } from "@/lib/cv";
 import { tipoBolsaDeCv } from "@/app/bolsas/actions";
 import { leerBolsas } from "@/lib/bolsas";
+import { subirArchivo } from "@/lib/subirArchivo";
 
 export type Catalogo = { id: string; nombre: string };
 
@@ -346,6 +347,8 @@ export default function MovimientoForm({
   // subir el mismo PDF.
   const [datosCp, setDatosCp] = useState<DatosCp | null>(null);
   const [leyendoCp, setLeyendoCp] = useState(false);
+  // El PDF o la foto de la CP: se guarda junto con el movimiento
+  const [archivoCp, setArchivoCp] = useState<File | null>(null);
   const [mensajeCp, setMensajeCp] = useState<
     { tipo: "ok" | "error"; texto: string } | null
   >(null);
@@ -356,6 +359,7 @@ export default function MovimientoForm({
   const [progresoFoto, setProgresoFoto] = useState<string | null>(null);
 
   function limpiarCamposCp() {
+    setArchivoCp(null);
     setNumeroCp("");
     setTransportista("");
     setChofer("");
@@ -603,6 +607,7 @@ export default function MovimientoForm({
   }, [numeroCp, tipo]);
 
   async function handleLeerFoto(archivo: File, tipoActual: Tipo) {
+    setArchivoCp(archivo);
     setLeyendoCp(true);
     setMensajeCp(null);
     setDudasFoto(null);
@@ -631,6 +636,7 @@ export default function MovimientoForm({
   }
 
   async function handleLeerCp(archivo: File, tipoActual: Tipo) {
+    setArchivoCp(archivo);
     setLeyendoCp(true);
     setMensajeCp(null);
     setDudasFoto(null);
@@ -817,6 +823,14 @@ export default function MovimientoForm({
   async function handleSubmit(formData: FormData) {
     setEnviando(true);
     setMensaje(null);
+    let avisoCp = "";
+    if (archivoCp) {
+      try {
+        formData.set("cp_url", await subirArchivo(archivoCp, "cps"));
+      } catch (e) {
+        avisoCp = ` (No se pudo guardar el archivo de la CP: ${(e as Error).message})`;
+      }
+    }
 
     const resultado =
       tipo === "ingreso"
@@ -828,7 +842,7 @@ export default function MovimientoForm({
     setEnviando(false);
 
     if (resultado.ok) {
-      setMensaje({ tipo: "ok", texto: "Movimiento cargado correctamente." });
+      setMensaje({ tipo: "ok", texto: "Movimiento cargado correctamente." + avisoCp });
       (document.getElementById("form-movimiento") as HTMLFormElement)?.reset();
       limpiarCamposCp();
       setCvTexto("");

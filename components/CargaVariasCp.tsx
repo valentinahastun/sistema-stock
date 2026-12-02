@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { crearEgreso, crearIngreso, buscarCpCargada } from "@/app/movimientos/actions";
 import { tipoBolsaDeCv } from "@/app/bolsas/actions";
+import { subirArchivo } from "@/lib/subirArchivo";
 import {
   buscarEnCatalogo,
   conAlias,
@@ -21,6 +22,7 @@ type TipoLote = "egreso" | "ingreso";
 type Fila = {
   key: string;
   archivo: string;
+  file?: File; // la CP (se guarda con el movimiento)
   datos: DatosCp;
   incluir: boolean;
   numero_cp: string;
@@ -149,7 +151,7 @@ export default function CargaVariasCp({
         const r = await fetch("/api/cp/parse", { method: "POST", body: fd });
         const j = await r.json();
         if (!j.ok) throw new Error(j.error || "No se pudo leer");
-        const fila = armarFila(f.name, j.datos as DatosCp, tipo);
+        const fila = { ...armarFila(f.name, j.datos as DatosCp, tipo), file: f };
         if (fila.numero_cp) {
           const rep = await buscarCpCargada(fila.numero_cp, tipo).catch(() => []);
           if (rep.length) {
@@ -225,6 +227,13 @@ export default function CargaVariasCp({
       fd.append("bolsas_25", f.b25);
       fd.append("bolsas_50", f.b50);
       fd.append("big_bags", f.bb);
+      if (f.file) {
+        try {
+          fd.append("cp_url", await subirArchivo(f.file, "cps"));
+        } catch {
+          // si no se pudo subir, el movimiento se guarda igual
+        }
+      }
       if (tipo === "egreso") {
         fd.append("destino", f.destino);
         fd.append("cv", cv);
