@@ -30,7 +30,15 @@ export default async function StockPage({
         )
         .order("fecha_ingreso", { ascending: false }),
       supabase.from("movimientos_stock").select("lote_id, cantidad, tipo, lote_cp_id").in("tipo", ["descarte", "cubierto"]),
-      supabase.from("lotes").select("id, cv, bolsas_25, bolsas_50, big_bags, bolsa25_tipo, tipo_descarte, proceso_id, procesos!lotes_proceso_id_fkey(numero)"),
+      // (si la base todavía no tiene el tipo de bolsa, se lee sin él)
+      supabase
+        .from("lotes")
+        .select("id, cv, bolsas_25, bolsas_50, big_bags, bolsa25_tipo, tipo_descarte, proceso_id, procesos!lotes_proceso_id_fkey(numero)")
+        .then((r) =>
+          r.error && /bolsa25_tipo/.test(r.error.message)
+            ? supabase.from("lotes").select("id, cv, bolsas_25, bolsas_50, big_bags, tipo_descarte, proceso_id, procesos!lotes_proceso_id_fkey(numero)")
+            : r
+        ),
       supabase.from("movimientos_stock").select("planta_id, producto_id, cantidad, cv, bolsas_25, bolsas_50, big_bags, productores(nombre)").eq("tipo", "egreso").is("lote_id", null),
       // Lo que entró de cada lote a un proceso
       supabase.from("proceso_entradas").select("lote_id, cantidad, procesos(numero)"),
