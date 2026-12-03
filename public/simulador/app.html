@@ -719,7 +719,38 @@ const Store = {
     this.lsSet('historial', this.lsGet('historial', []).filter(x => x.id !== id));
   }
 };
-const guardarBorrador = () => Store.lsSet('borrador', { S, Q, id: actualId });
+// La simulación en curso se guarda en este equipo y en la plataforma (aunque no esté guardada en
+// el Historial), así la compu y el teléfono muestran lo mismo.
+let ultSubido = null, tSubir = null, tRemoto = 0, listoSync = false, ultInput = 0;
+const jBorrador = () => JSON.stringify({ S, Q, id: actualId });
+const guardarBorrador = () => {
+  Store.lsSet('borrador', { S, Q, id: actualId });
+  if (!GAS || !listoSync || jBorrador() === ultSubido) return;
+  Store.lsSet('cambio', Date.now());
+  clearTimeout(tSubir); tSubir = setTimeout(subirBorrador, 1200);
+};
+async function subirBorrador() {
+  tSubir = null;
+  const j = jBorrador(); if (j === ultSubido) { Store.lsSet('cambio', 0); return; }
+  try { tRemoto = +(await gas('guardarBorrador', j)) || Date.now(); ultSubido = j; Store.lsSet('cambio', 0); } catch (e) {}
+}
+function aplicarRemoto(rem) {
+  S = rem.S; Q = rem.Q; actualId = rem.id || null; S.producto = renProd(S.producto); tRemoto = +rem.t || 0;
+  ultSubido = jBorrador(); Store.lsSet('cambio', 0);
+  cargarFormSim(); cargarFormQ(); renderCotizar(); ultSubido = jBorrador();
+}
+// Si la otra pantalla cambió algo, se trae al volver a esta (o cada 15 segundos si está abierta y quieta)
+async function traerRemoto(avisar) {
+  if (!GAS || !listoSync || tSubir || Date.now() - ultInput < 5000) return;
+  try {
+    const rem = await gas('leerBorrador');
+    if (rem && rem.S && rem.Q && +rem.t > tRemoto && !tSubir && Date.now() - ultInput >= 5000) {
+      aplicarRemoto(rem); if (avisar) toast('Actualizado con lo último del otro equipo');
+    }
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') traerRemoto(true); });
+setInterval(() => { if (document.visibilityState === 'visible') traerRemoto(true); }, 15000);
 
 
 // Tipo de cambio del día: oficial = BNA divisa comprador; billete = dólar blue venta (finanzasargy).
@@ -1167,13 +1198,7 @@ document.addEventListener('click', async e => {
 $('#bPreset').onclick = async () => { if (await pedirConfirmacion('Se arranca una simulación nueva, en blanco, con la plantilla elegida. Lo que no guardaste se pierde. ¿Seguir?')) { S = PRESETS[$('#preset').value](); S.objetivoPct = null; tcEnSim(); actualId = null; Q.numero = ''; Q.precio = S.precio; renderTarifas(); cargarFormSim(); sincronizarQDesdeSim(true); $('#inTitulo').focus(); toast('Simulación nueva: ponele un nombre'); } };
 $('#dlgOk').textContent = 'Confirmar';
 $('#bGuardar').onclick = () => guardar(false);
-let tAuto = null;
-document.addEventListener('input', e => {
-  if (!e.target.closest('#v-simular, #v-cotizar')) return;
-  Store.lsSet('cambio', Date.now());
-  clearTimeout(tAuto);
-  tAuto = setTimeout(() => { if ((S.titulo || '').trim()) guardar(true).catch(() => {}); }, 2000);
-});
+document.addEventListener('input', () => { ultInput = Date.now(); });
 $('#objUsar').onclick = () => { const p = precioObjetivo(S, T, objetivoActual(), 'profit'); if (isFinite(p)) { S.precio = Math.round(p * 100) / 100; Q.precio = S.precio; cargarFormSim(); cargarFormQ(); toast('Precio actualizado'); } };
 $('#bPDF').onclick = descargarPDF;
 $('#bFijar').onclick = () => { if (FIJOS.length >= 3) FIJOS.shift(); FIJOS.push({ nombre: nombreEsc(S), hora: new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }), S: clone(S) }); Store.lsSet('fijos', FIJOS); renderComparar(); toast('Escenario fijado: cambiá datos y compará'); };
@@ -1246,14 +1271,20 @@ async function iniciar() {
     } catch (e) {}
   }
   await cargarHist();
-  // Compu y teléfono: se abre la última guardada (en cualquier equipo), salvo que en este equipo
-  // haya cambios sin guardar más nuevos que esa.
-  const mia = HIST.find(h => !h.usuario || !MIEMAIL || h.usuario === MIEMAIL);
+  // Compu y teléfono: se abre la simulación en curso de la plataforma (la última que se tocó en
+  // cualquier equipo), salvo que este equipo tenga cambios que no llegaron a subirse y sean más nuevos.
   const cambio = +Store.lsGet('cambio', 0) || 0;
-  if (mia && !(hayUltima && cambio && cambio > Date.parse(mia.fecha))) {
+  let rem = null;
+  if (GAS) { try { rem = await gas('leerBorrador'); } catch (e) {} }
+  const mia = HIST.find(h => !h.usuario || !MIEMAIL || h.usuario === MIEMAIL);
+  if (rem && rem.S && rem.Q) {
+    if (!(hayUltima && cambio && cambio > +rem.t)) aplicarRemoto(rem);
+    ir(location.hash.slice(1) || 'simular'); hayUltima = true;
+  } else if (mia && !(hayUltima && cambio && cambio > Date.parse(mia.fecha))) {
     if (!(hayUltima && actualId === mia.id && !cambio && JSON.stringify(S) === JSON.stringify(mia.S))) abrir(mia.id, false, true);
     ir(location.hash.slice(1) || 'simular'); hayUltima = true;
   }
+  listoSync = true; guardarBorrador();
   cargarVentas(false);
   if (GAS) cargarTC(!hayUltima);
 }

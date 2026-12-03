@@ -43,6 +43,12 @@ export async function POST(req: Request) {
       case "borrarSim":
         result = await llamar("sim_borrar", { p_id: String(args[0] ?? "") });
         break;
+      case "leerBorrador":
+        result = await llamar("sim_borrador_leer");
+        break;
+      case "guardarBorrador":
+        result = await llamar("sim_borrador_guardar", { p: json(args[0]) });
+        break;
       case "ventas":
         result = await llamar("sim_ventas_leer");
         if (!result) throw new Error("Todavía no llegaron los datos de VENTAS (los manda el robot cada 15 minutos).");
