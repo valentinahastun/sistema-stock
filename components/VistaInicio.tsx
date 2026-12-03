@@ -33,6 +33,8 @@ const DIAS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 
 // "Cobranza pendiente: ETA 15/10" -> "ETA 15/10" (el título de la tarjeta ya dice qué es)
 function corto(m: string) {
+  // "Plazo de cobro: 30 dias de la descarga..." se deja entero: el plazo es el dato
+  if (m.startsWith("Plazo de cobro")) return m;
   const i = m.indexOf(": ");
   return i > 0 && i < 40 ? m.slice(i + 2) : m;
 }
