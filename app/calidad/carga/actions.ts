@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getPerfilActual } from "@/lib/supabase/profile";
 import { normalizarCv } from "@/lib/cv";
 import { patenteNormal } from "@/lib/controlCarga";
-import { elegirOrigen, origenesPorCv } from "@/lib/origenCarga";
+import { elegirOrigen, origenesPorCv, productosParecidos, stockLibreDeProducto } from "@/lib/origenCarga";
 
 type Resultado<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -48,19 +48,18 @@ export async function comenzarCarga(datos: {
     ]);
     // Primero el stock del CV (planta, mercadería y productor); si no hay, "dónde se carga"
     // y el producto de la operación
-    const elegido = elegirOrigen(origenes.get(cv) ?? [], datos.lugar);
+    const parecidos = productosParecidos(datos.producto, (productos ?? []) as { id: string; nombre: string }[]);
+    let delCv = origenes.get(cv) ?? [];
+    // Sin stock con el CV: el stock libre de ese producto (si está en una sola planta, o en la de "dónde se carga")
+    if (!delCv.length) delCv = await stockLibreDeProducto(parecidos);
+    const elegido = elegirOrigen(delCv, datos.lugar);
     let planta_id = elegido.planta_id;
     if (!planta_id && datos.lugar) {
       const l = sinTildes(datos.lugar);
       planta_id = (plantas ?? []).find((p: any) => l.includes(sinTildes(p.nombre)) || sinTildes(p.nombre).includes(l))?.id ?? null;
     }
     let producto_id = elegido.producto_id;
-    if (!producto_id && datos.producto) {
-      const pr = sinTildes(datos.producto);
-      producto_id = (productos ?? []).find((p: any) => sinTildes(p.nombre) === pr)?.id
-        ?? (productos ?? []).find((p: any) => pr.includes(sinTildes(p.nombre)) || sinTildes(p.nombre).includes(pr))?.id
-        ?? null;
-    }
+    if (!producto_id && parecidos.length === 1) producto_id = parecidos[0];
 
     const { data, error } = await sb
       .from("cargas")

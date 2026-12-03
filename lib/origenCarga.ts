@@ -68,3 +68,53 @@ export function elegirOrigen(origenes: Origen[], lugar: string | null | undefine
   };
   return { planta_id: unico("planta_id"), producto_id: unico("producto_id"), productor_id: unico("productor_id") };
 }
+
+// Productos del catálogo que corresponden al producto de la operación ("Poroto Dark" ->
+// "Dark Red Kidney", "Poroto Negro" -> "Negro"…): se comparan las palabras importantes.
+const VACIAS = new Set(["POROTO", "POROTOS", "GRANO", "GRANOS", "DE", "DEL", "LA", "EL", "TIPO"]);
+const palabras = (s: string) => sinTildes(s).split(/[^A-Z0-9]+/).filter((w) => w.length > 1 && !VACIAS.has(w));
+export function productosParecidos(opProducto: string | null | undefined, productos: { id: string; nombre: string }[]) {
+  if (!opProducto) return [];
+  const p = palabras(opProducto);
+  if (!p.length) return [];
+  const exactos = productos.filter((x) => sinTildes(x.nombre) === sinTildes(opProducto));
+  if (exactos.length) return exactos.map((x) => x.id);
+  const tiene = (x: { nombre: string }, w: string) => palabras(x.nombre).some((v) => v.startsWith(w) || w.startsWith(v));
+  const todas = productos.filter((x) => p.every((w) => tiene(x, w)));
+  // "Poroto Mung G2" -> si ninguno tiene todas las palabras, alcanza con la principal ("MUNG")
+  return (todas.length ? todas : productos.filter((x) => tiene(x, p[0]))).map((x) => x.id);
+}
+
+// Si el CV no tiene stock asignado: el stock libre (sin CV) de ese producto, por planta y productor
+export async function stockLibreDeProducto(productoIds: string[]): Promise<Origen[]> {
+  if (!productoIds.length) return [];
+  const sb = createClient();
+  const { data: lotes } = await sb
+    .from("lotes")
+    .select("id, planta_id, producto_id, productor_id, plantas(nombre), productos(nombre), productores(nombre)")
+    .in("producto_id", productoIds)
+    .is("cv", null);
+  const ids = (lotes ?? []).map((l: any) => l.id);
+  if (!ids.length) return [];
+  const { data: stock } = await sb.from("stock_lotes").select("lote_id, stock_actual_tn").in("lote_id", ids).gt("stock_actual_tn", 0.0005);
+  const tnDe = new Map((stock ?? []).map((x: any) => [x.lote_id as string, Number(x.stock_actual_tn)]));
+  const uno = (x: any) => (Array.isArray(x) ? x[0] : x)?.nombre ?? null;
+  const arr: Origen[] = [];
+  (lotes ?? []).forEach((l: any) => {
+    const tn = tnDe.get(l.id);
+    if (!tn) return;
+    const k = arr.find((o) => o.planta_id === l.planta_id && o.producto_id === l.producto_id && o.productor_id === l.productor_id);
+    if (k) k.tn += tn;
+    else
+      arr.push({
+        planta_id: l.planta_id,
+        planta: uno(l.plantas) ?? "",
+        producto_id: l.producto_id,
+        producto: uno(l.productos) ?? "",
+        productor_id: l.productor_id ?? null,
+        productor: uno(l.productores),
+        tn,
+      });
+  });
+  return arr.sort((a, b) => b.tn - a.tn);
+}

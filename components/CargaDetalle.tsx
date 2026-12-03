@@ -32,9 +32,10 @@ type Props = {
   comenzadaPor: string | null;
   op: { cliente: string | null; producto: string | null } | null;
   origenes: Origen[];
+  origenesLibres?: boolean;
 };
 
-export default function CargaDetalle({ carga, camiones, plantas, productos, productores, comenzadaPor, op, origenes }: Props) {
+export default function CargaDetalle({ carga, camiones, plantas, productos, productores, comenzadaPor, op, origenes, origenesLibres }: Props) {
   const router = useRouter();
   const [pend, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -110,6 +111,8 @@ export default function CargaDetalle({ carga, camiones, plantas, productos, prod
         productos={productos}
         productores={productores}
         origenes={origenes}
+        libres={!!origenesLibres}
+        productoOp={op?.producto ?? null}
         enCurso={enCurso}
         pend={pend}
         guardar={(c) => correr(() => guardarDatosCarga(carga.id, c))}
@@ -258,6 +261,8 @@ function OrigenCarga({
   productos,
   productores,
   origenes,
+  libres,
+  productoOp,
   enCurso,
   pend,
   guardar,
@@ -267,6 +272,8 @@ function OrigenCarga({
   productos: OpcionCatalogo[];
   productores: OpcionCatalogo[];
   origenes: Origen[];
+  libres: boolean;
+  productoOp: string | null;
   enCurso: boolean;
   pend: boolean;
   guardar: (c: { planta_id?: string | null; producto_id?: string | null; productor_id?: string | null }) => void;
@@ -311,9 +318,18 @@ function OrigenCarga({
       </div>
       {enCurso && (falta || editar) && (
         <div className="mt-3 space-y-3">
+          {origenes.length === 0 && (
+            <p className="text-xs text-slate-600">
+              No encontré stock de este CV{productoOp ? ` ni stock libre de ${productoOp}` : ""}. Elegí planta, producto y productor a mano.
+            </p>
+          )}
           {origenes.length > 0 && (
             <div>
-              <div className="mb-1 text-xs text-slate-600">Stock de este CV:</div>
+              <div className="mb-1 text-xs text-slate-600">
+                {libres
+                  ? `Este CV no tiene stock asignado. Stock libre de ${productoOp ?? "este producto"} (tocá el que se carga):`
+                  : "Stock de este CV (tocá el que se carga):"}
+              </div>
               <div className="flex flex-col gap-1">
                 {origenes.map((o, i) => (
                   <button
