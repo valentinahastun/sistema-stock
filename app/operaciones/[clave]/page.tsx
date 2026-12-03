@@ -2,6 +2,7 @@ import Link from "next/link";
 import ResumenArribos from "@/components/ResumenArribos";
 import { calidadPorCv, cvDeOperacion } from "@/lib/calidadOperaciones";
 import { RecuadroCalidad } from "@/components/CalidadOperacion";
+import ResumenControlCarga from "@/components/ResumenControlCarga";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getUsuario } from "@/lib/usuario";
@@ -139,6 +140,7 @@ export default async function DetalleOperacion({ params }: { params: { clave: st
             </>
           )}
         </dl>
+        <ResumenControlCarga clave={clave} />
         <RecuadroCalidad calidad={calidad.get(cvDeOperacion(o) ?? "")} />
         <ResumenArribos cv={cvDeOperacion(o)} />
         {puedeEditar && (

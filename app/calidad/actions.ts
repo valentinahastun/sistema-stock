@@ -170,12 +170,25 @@ export async function guardarCalidad(formData: FormData): Promise<Resultado> {
       created_by: perfil.id,
     };
 
-    const { error } = lote_id
-      ? await supabase.from("registros_calidad").upsert(registro, { onConflict: "lote_id" })
-      : await supabase.from("registros_calidad").insert(registro);
+    const { data: guardado, error } = lote_id
+      ? await supabase.from("registros_calidad").upsert(registro, { onConflict: "lote_id" }).select("id").single()
+      : await supabase.from("registros_calidad").insert(registro).select("id").single();
 
     if (error) {
       return { ok: false, error: error.message };
+    }
+
+    // Control de carga: la calidad general queda en la carga y la calada en su camión
+    const cargaId = strOrNull(formData.get("carga_id"));
+    const camionId = strOrNull(formData.get("carga_camion_id"));
+    if (guardado?.id && camionId) {
+      const { error: e2 } = await supabase.from("carga_camiones").update({ calidad_id: guardado.id }).eq("id", camionId);
+      if (e2) return { ok: false, error: "Se guardó la calidad pero no quedó en el camión: " + e2.message };
+      revalidatePath("/calidad/carga");
+    } else if (guardado?.id && cargaId) {
+      const { error: e2 } = await supabase.from("cargas").update({ calidad_id: guardado.id }).eq("id", cargaId);
+      if (e2) return { ok: false, error: "Se guardó la calidad pero no quedó en la carga: " + e2.message };
+      revalidatePath("/calidad/carga");
     }
 
     revalidatePath("/calidad");

@@ -96,7 +96,12 @@ export default async function Portada() {
       numeros: [{ valor: String(count ?? 0), texto: "análisis cargados" }],
       links: [
         { href: "/calidad", texto: "Calidad" },
-        ...(a.perfil?.rol === "admin" || a.perfil?.rol === "calidad" ? [{ href: "/calidad/cargar", texto: "Cargar calidad" }] : []),
+        ...(a.perfil?.rol === "admin" || a.perfil?.rol === "calidad"
+          ? [
+              { href: "/calidad/carga", texto: "Control de carga" },
+              { href: "/calidad/cargar", texto: "Cargar calidad" },
+            ]
+          : []),
       ],
     });
   }

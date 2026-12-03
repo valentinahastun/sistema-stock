@@ -52,7 +52,12 @@ export default async function NavBar() {
       base: "/calidad",
       items: [
         { href: "/calidad", texto: "Calidad" },
-        ...(admin || a.perfil?.rol === "calidad" ? [{ href: "/calidad/cargar", texto: "Cargar calidad" }] : []),
+        ...(admin || a.perfil?.rol === "calidad"
+          ? [
+              { href: "/calidad/carga", texto: "Control de carga" },
+              { href: "/calidad/cargar", texto: "Cargar calidad" },
+            ]
+          : []),
       ],
     });
   }

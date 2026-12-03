@@ -27,7 +27,7 @@ export type OpcionCatalogo = { id: string; nombre: string };
 // 0010_calidad_parametros.sql), así que se cambia la clave para no
 // levantar un borrador viejo con campos que ya no existen.
 // v3: se agregaron cocción, hidratación y apto (0016_coccion_hidratacion.sql).
-const CLAVE_BORRADOR = "calidad-draft-v3";
+const CLAVE_BORRADOR_BASE = "calidad-draft-v3";
 
 // Los 7 campos que suman "daños totales" (ver columna calculada en la
 // base). Se usa esta lista tanto para el cálculo en vivo como para
@@ -96,15 +96,31 @@ export default function CalidadForm({
   productos,
   productores,
   lotesCv = [],
+  inicial,
+  modo,
+  extra,
+  claveBorrador,
+  titulo,
+  onGuardado,
 }: {
   plantas: OpcionCatalogo[];
   productos: OpcionCatalogo[];
   productores: OpcionCatalogo[];
   // Lotes con stock que tienen CV: para completar planta/producto/productor al poner el CV
   lotesCv?: LoteCv[];
+  // Desde el Control de carga: datos ya completos (CV, planta, patente…) y si es la calidad
+  // general de la carga o la calada de un camión; "extra" va oculto en el envío.
+  inicial?: Partial<Borrador>;
+  modo?: "general" | "calada";
+  extra?: Record<string, string>;
+  claveBorrador?: string;
+  titulo?: string;
+  onGuardado?: () => void;
 }) {
   const hoy = new Date().toISOString().slice(0, 10);
-  const [campos, setCampos] = useState<Borrador>(() => borradorVacio(hoy));
+  const CLAVE_BORRADOR = claveBorrador ?? CLAVE_BORRADOR_BASE;
+  const fijos: Partial<Borrador> = { ...inicial, ...(modo ? { es_calada: modo === "calada" ? "si" : "" } : {}) };
+  const [campos, setCampos] = useState<Borrador>(() => ({ ...borradorVacio(hoy), ...fijos }));
   const [mensaje, setMensaje] = useState<
     { tipo: "ok" | "error" | "pendiente"; texto: string } | null
   >(null);
@@ -121,8 +137,11 @@ export default function CalidadForm({
       const guardado = localStorage.getItem(CLAVE_BORRADOR);
       if (guardado) {
         const datos = JSON.parse(guardado) as Partial<Borrador>;
-        setCampos({ ...borradorVacio(hoy), ...datos });
-        setHuboBorrador(true);
+        const base = { ...borradorVacio(hoy), ...fijos } as Record<string, unknown>;
+        const recuperado = { ...base, ...datos, ...fijos } as Borrador;
+        setCampos(recuperado);
+        // Solo se avisa si había algo escrito (no solo lo que ya viene completo)
+        setHuboBorrador(Object.keys(recuperado).some((k) => k !== "fecha" && (recuperado as any)[k] !== base[k]));
       }
     } catch {
       // localStorage no disponible o dato corrupto: seguimos con el formulario vacío.
@@ -220,10 +239,11 @@ export default function CalidadForm({
 
     if (resultado.ok) {
       limpiarBorrador();
-      setCampos(borradorVacio(hoy));
+      setCampos({ ...borradorVacio(hoy), ...fijos });
       formRef.current?.reset();
       formDataPendiente.current = null;
       setMensaje({ tipo: "ok", texto: "Registro de calidad guardado." });
+      onGuardado?.();
     } else {
       setMensaje({ tipo: "error", texto: resultado.error });
     }
@@ -243,12 +263,14 @@ export default function CalidadForm({
 
   return (
     <div className="bg-white rounded-lg shadow p-6">
-      <h2 className="font-medium text-brand-navy mb-1">Cargar calidad</h2>
-      <p className="text-xs text-gray-500 mb-4">
-        Sacá la foto o el video ahí mismo con el celular. No hace falta elegir el lote:
-        con planta, producto, productor y contrato (si lo tenés) alcanza. Se
-        vincula al lote más adelante desde el panel de administración.
-      </p>
+      <h2 className="font-medium text-brand-navy mb-1">{titulo ?? "Cargar calidad"}</h2>
+      {!modo && (
+        <p className="text-xs text-gray-500 mb-4">
+          Sacá la foto o el video ahí mismo con el celular. No hace falta elegir el lote:
+          con planta, producto, productor y contrato (si lo tenés) alcanza. Se
+          vincula al lote más adelante desde el panel de administración.
+        </p>
+      )}
 
       {huboBorrador && (
         <p className="text-xs bg-amber-50 text-amber-800 border border-amber-200 rounded px-3 py-2 mb-4">
@@ -258,6 +280,11 @@ export default function CalidadForm({
       )}
 
       <form ref={formRef} id="form-calidad" action={handleSubmit} className="space-y-4">
+        {Object.entries(extra ?? {}).map(([k, v]) => (
+          <input key={k} type="hidden" name={k} value={v} />
+        ))}
+        {modo === "calada" && <input type="hidden" name="es_calada" value="si" />}
+        {!modo && (
         <label className="flex items-start gap-2 rounded border border-sky-200 bg-sky-50 px-3 py-2 text-sm">
           <input
             type="checkbox"
@@ -274,6 +301,7 @@ export default function CalidadForm({
             </span>
           </span>
         </label>
+        )}
         {campos.es_calada === "si" && (
           <div className="grid grid-cols-2 gap-4 bg-sky-50/50 rounded p-3">
             <Campo label="Patente del camión">

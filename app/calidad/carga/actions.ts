@@ -1,0 +1,190 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { getPerfilActual } from "@/lib/supabase/profile";
+import { normalizarCv } from "@/lib/cv";
+import { patenteNormal } from "@/lib/controlCarga";
+
+type Resultado<T = object> = ({ ok: true } & T) | { ok: false; error: string };
+
+async function habilitado() {
+  const p = await getPerfilActual();
+  if (!p || (p.rol !== "admin" && p.rol !== "calidad")) throw new Error("Tu usuario no puede cargar el control de carga.");
+  return p;
+}
+
+function refrescar(id?: string) {
+  revalidatePath("/calidad/carga");
+  if (id) revalidatePath(`/calidad/carga/${id}`);
+  revalidatePath("/operaciones");
+}
+
+const sinTildes = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase();
+
+// Comienza la carga de un CV. Planta, producto y productor salen del stock del CV (si son
+// únicos), o de "dónde se carga" y el producto de la operación.
+export async function comenzarCarga(datos: {
+  op_clave: string | null;
+  cv: string;
+  lugar?: string | null;
+  producto?: string | null;
+  tn?: number | null;
+}): Promise<Resultado<{ id: string }>> {
+  try {
+    await habilitado();
+    const cv = normalizarCv(datos.cv);
+    if (!cv) return { ok: false, error: "Poné el CV." };
+    const sb = createClient();
+
+    const { data: ya } = await sb.from("cargas").select("id").eq("cv", cv).eq("estado", "en_curso").maybeSingle();
+    if (ya) return { ok: true, id: ya.id };
+
+    const [{ data: lotes }, { data: plantas }, { data: productos }] = await Promise.all([
+      sb.from("lotes").select("planta_id, producto_id, productor_id").eq("cv", cv),
+      sb.from("plantas").select("id, nombre"),
+      sb.from("productos").select("id, nombre"),
+    ]);
+    const unico = (k: "planta_id" | "producto_id" | "productor_id") => {
+      const vs = Array.from(new Set((lotes ?? []).map((l: any) => l[k]).filter(Boolean)));
+      return vs.length === 1 ? (vs[0] as string) : null;
+    };
+    let planta_id = unico("planta_id");
+    if (!planta_id && datos.lugar) {
+      const l = sinTildes(datos.lugar);
+      planta_id = (plantas ?? []).find((p: any) => l.includes(sinTildes(p.nombre)) || sinTildes(p.nombre).includes(l))?.id ?? null;
+    }
+    let producto_id = unico("producto_id");
+    if (!producto_id && datos.producto) {
+      const pr = sinTildes(datos.producto);
+      producto_id = (productos ?? []).find((p: any) => sinTildes(p.nombre) === pr)?.id
+        ?? (productos ?? []).find((p: any) => pr.includes(sinTildes(p.nombre)) || sinTildes(p.nombre).includes(pr))?.id
+        ?? null;
+    }
+
+    const { data, error } = await sb
+      .from("cargas")
+      .insert({
+        op_clave: datos.op_clave,
+        cv,
+        planta_id,
+        producto_id,
+        productor_id: unico("productor_id"),
+        tn_objetivo: datos.tn ?? null,
+      })
+      .select("id")
+      .single();
+    if (error) return { ok: false, error: error.message };
+    refrescar(data.id);
+    return { ok: true, id: data.id };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function guardarDatosCarga(
+  id: string,
+  cambios: { muestra_testigo?: boolean | null; observaciones?: string | null; planta_id?: string | null; producto_id?: string | null }
+): Promise<Resultado> {
+  try {
+    await habilitado();
+    const { error } = await createClient().from("cargas").update(cambios).eq("id", id);
+    if (error) return { ok: false, error: error.message };
+    refrescar(id);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+// Camión nuevo: patente, foto vacío (ya subida desde el celular) y si lleva plástico
+export async function agregarCamion(
+  cargaId: string,
+  datos: { patente: string; foto_vacio: string; plastico: boolean }
+): Promise<Resultado<{ id: string }>> {
+  try {
+    await habilitado();
+    const patente = patenteNormal(datos.patente);
+    if (!patente) return { ok: false, error: "Falta la patente." };
+    if (!datos.foto_vacio) return { ok: false, error: "Falta la foto del camión vacío." };
+    const sb = createClient();
+    const { data: c } = await sb.from("cargas").select("estado").eq("id", cargaId).single();
+    if (c?.estado !== "en_curso") return { ok: false, error: "Esta carga ya está terminada." };
+    const { data, error } = await sb
+      .from("carga_camiones")
+      .insert({ carga_id: cargaId, patente, foto_vacio: datos.foto_vacio, plastico: datos.plastico })
+      .select("id")
+      .single();
+    if (error) return { ok: false, error: error.message };
+    refrescar(cargaId);
+    return { ok: true, id: data.id };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function guardarCamion(
+  cargaId: string,
+  camionId: string,
+  cambios: {
+    patente?: string;
+    plastico?: boolean;
+    foto_vacio?: string;
+    foto_cargado?: string | null;
+    bolsas?: number | null;
+    kg_bolsa?: number | null;
+    tipo_bolsa?: string | null;
+    observaciones?: string | null;
+  }
+): Promise<Resultado> {
+  try {
+    await habilitado();
+    const c = { ...cambios };
+    if (c.patente !== undefined) c.patente = patenteNormal(c.patente);
+    if (c.bolsas != null && (!Number.isInteger(c.bolsas) || c.bolsas < 0)) return { ok: false, error: "La cantidad de bolsas tiene que ser un número entero." };
+    const { error } = await createClient().from("carga_camiones").update(c).eq("id", camionId).eq("carga_id", cargaId);
+    if (error) return { ok: false, error: error.message };
+    refrescar(cargaId);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function borrarCamion(cargaId: string, camionId: string): Promise<Resultado> {
+  try {
+    await habilitado();
+    const { error } = await createClient().from("carga_camiones").delete().eq("id", camionId).eq("carga_id", cargaId);
+    if (error) return { ok: false, error: error.message };
+    refrescar(cargaId);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function terminarCarga(id: string): Promise<Resultado> {
+  try {
+    await habilitado();
+    const { error } = await createClient().rpc("carga_terminar", { p_id: id });
+    if (error) return { ok: false, error: error.message };
+    refrescar(id);
+    revalidatePath("/");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+// Por si se terminó sin querer: vuelve a "en curso" (no destilda el paso de la operación)
+export async function reabrirCarga(id: string): Promise<Resultado> {
+  try {
+    await habilitado();
+    const { error } = await createClient().from("cargas").update({ estado: "en_curso", terminada_at: null, terminada_por: null }).eq("id", id);
+    if (error) return { ok: false, error: error.message };
+    refrescar(id);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}

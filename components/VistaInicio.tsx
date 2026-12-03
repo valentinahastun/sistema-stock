@@ -1,7 +1,14 @@
 import Link from "next/link";
 import { type Alerta, type Operacion, nombreOperacion, NOMBRE_RESPONSABLE } from "@/lib/pasos";
 
-export type Evento = { dia: string; tipo: "carga" | "consolidado" | "corte"; op: Operacion };
+export type Evento = {
+  dia: string;
+  tipo: "carga" | "consolidado" | "corte";
+  op: Operacion;
+  // Control de carga (las cargas en planta): en curso / terminada, o que no comenzó a la hora
+  control?: { estado: "en_curso" | "terminada"; camiones: number; tn: number } | null;
+  noComenzo?: boolean;
+};
 
 // Cómo se agrupan las alertas: una tarjeta por tipo de tarea.
 const GRUPOS: { paso: string; titulo: string; icono: string }[] = [
@@ -147,19 +154,38 @@ export default function VistaInicio({ alertas, eventos, hoy }: { alertas: Alerta
                   <div className={"text-sm " + (i === 0 ? "text-sky-800 font-semibold" : "text-slate-600")}>{d.num}</div>
                 </div>
                 <div className="space-y-1.5">
-                  {d.eventos.map((e, j) => (
-                    <Link
-                      key={j}
-                      href={`/operaciones/${encodeURIComponent(e.op.clave)}`}
-                      className={"block rounded-lg px-2 py-1.5 text-xs leading-tight hover:opacity-80 " + EVENTO[e.tipo].clase}
-                      title={`${EVENTO[e.tipo].texto} · ${e.op.cliente ?? ""}`}
-                    >
-                      <span className="font-medium">
-                        {EVENTO[e.tipo].icono} {nombreOperacion(e.op)}
-                      </span>
-                      <span className="block opacity-75">{EVENTO[e.tipo].texto}</span>
-                    </Link>
-                  ))}
+                  {d.eventos.map((e, j) => {
+                    const c = e.control;
+                    const clase = e.noComenzo
+                      ? "bg-red-50 text-red-800 ring-1 ring-red-200"
+                      : c?.estado === "en_curso"
+                      ? "bg-emerald-100 text-emerald-900 ring-1 ring-emerald-300"
+                      : c?.estado === "terminada"
+                      ? "bg-slate-100 text-slate-600"
+                      : EVENTO[e.tipo].clase;
+                    const detalle = e.noComenzo
+                      ? "⚠️ No comenzó"
+                      : c?.estado === "en_curso"
+                      ? `🟢 En curso · ${c.camiones} cam. · ${c.tn.toLocaleString("es-AR", { maximumFractionDigits: 1 })}${e.op.tn ? ` de ${Number(e.op.tn).toLocaleString("es-AR", { maximumFractionDigits: 1 })}` : ""} tn`
+                      : c?.estado === "terminada"
+                      ? `✅ Cargada · ${c.camiones} cam.`
+                      : e.tipo === "carga"
+                      ? "⏳ Carga por empezar"
+                      : EVENTO[e.tipo].texto;
+                    return (
+                      <Link
+                        key={j}
+                        href={`/operaciones/${encodeURIComponent(e.op.clave)}`}
+                        className={"block rounded-lg px-2 py-1.5 text-xs leading-tight hover:opacity-80 " + clase}
+                        title={`${EVENTO[e.tipo].texto} · ${e.op.cliente ?? ""}`}
+                      >
+                        <span className="font-medium">
+                          {EVENTO[e.tipo].icono} {nombreOperacion(e.op)}
+                        </span>
+                        <span className="block opacity-75">{detalle}</span>
+                      </Link>
+                    );
+                  })}
                 </div>
               </div>
             ))}

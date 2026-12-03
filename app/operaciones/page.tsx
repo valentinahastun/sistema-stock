@@ -4,6 +4,7 @@ import SinAcceso from "@/components/SinAcceso";
 import FiltroResponsable from "@/components/FiltroResponsable";
 import { type Alerta, type Operacion, fecha } from "@/lib/pasos";
 import VistaInicio, { type Evento } from "@/components/VistaInicio";
+import { HORA_AVISO_NO_COMENZO } from "@/lib/controlCarga";
 
 export const dynamic = "force-dynamic";
 
@@ -34,10 +35,36 @@ export default async function Inicio({ searchParams }: { searchParams: { resp?: 
 
   const alertas = filtrar((alertasData ?? []) as Alerta[]);
 
+  // Estado del control de carga de cada operación (si la tabla todavía no existe, no se muestra)
+  const ops = filtrar((cargasData ?? []) as Operacion[]);
+  const { data: controles } = await supabase
+    .from("cargas")
+    .select("op_clave, estado, comenzada_at, terminada_at, tn_objetivo, carga_camiones(bolsas, kg_bolsa)")
+    .in("op_clave", ops.map((o) => o.clave).length ? ops.map((o) => o.clave) : ["-"])
+    .order("comenzada_at", { ascending: false });
+  const control = new Map<string, NonNullable<Evento["control"]>>();
+  (controles ?? []).forEach((c: any) => {
+    if (control.has(c.op_clave)) return;
+    const cam = c.carga_camiones ?? [];
+    control.set(c.op_clave, {
+      estado: c.estado,
+      camiones: cam.length,
+      tn: cam.reduce((a: number, x: any) => a + ((x.bolsas ?? 0) * (x.kg_bolsa ?? 0)) / 1000, 0),
+    });
+  });
+  const horaAR = new Date(Date.now() - 3 * 3600 * 1000).getUTCHours();
+
   const eventos: Evento[] = [];
-  filtrar((cargasData ?? []) as Operacion[]).forEach((op) => {
+  ops.forEach((op) => {
     const dentro = (d: string | null) => d && d >= hoy && d <= en7;
-    if (dentro(op.fecha_carga_planta)) eventos.push({ dia: op.fecha_carga_planta!, tipo: "carga", op });
+    if (dentro(op.fecha_carga_planta))
+      eventos.push({
+        dia: op.fecha_carga_planta!,
+        tipo: "carga",
+        op,
+        control: control.get(op.clave) ?? null,
+        noComenzo: op.fecha_carga_planta === hoy && horaAR >= HORA_AVISO_NO_COMENZO && !control.has(op.clave),
+      });
     if (dentro(op.fecha_consolidado)) eventos.push({ dia: op.fecha_consolidado!, tipo: "consolidado", op });
     if (dentro(op.corte_documental)) eventos.push({ dia: op.corte_documental!, tipo: "corte", op });
   });
