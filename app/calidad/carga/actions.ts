@@ -181,6 +181,28 @@ export async function terminarCarga(id: string): Promise<Resultado> {
   }
 }
 
+// Borrar una carga entera (por ejemplo, una de prueba). Solo administrador. Se borran
+// también sus camiones y las calidades cargadas desde esa carga.
+export async function borrarCarga(id: string): Promise<Resultado> {
+  try {
+    const p = await habilitado();
+    if (p.rol !== "admin") return { ok: false, error: "Solo el administrador puede borrar una carga." };
+    const sb = createClient();
+    const [{ data: c }, { data: cams }] = await Promise.all([
+      sb.from("cargas").select("calidad_id").eq("id", id).single(),
+      sb.from("carga_camiones").select("calidad_id").eq("carga_id", id),
+    ]);
+    const calidades = [c?.calidad_id, ...(cams ?? []).map((x: any) => x.calidad_id)].filter(Boolean) as string[];
+    const { error } = await sb.from("cargas").delete().eq("id", id);
+    if (error) return { ok: false, error: error.message };
+    if (calidades.length) await sb.from("registros_calidad").delete().in("id", calidades);
+    refrescar();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
 // Por si se terminó sin querer: vuelve a "en curso" (no destilda el paso de la operación)
 export async function reabrirCarga(id: string): Promise<Resultado> {
   try {

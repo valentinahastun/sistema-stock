@@ -54,6 +54,7 @@ export default async function CargaPage({ params }: { params: { id: string } }) 
         op={op}
         origenes={origenes}
         origenesLibres={libre}
+        esAdmin={perfil.rol === "admin"}
       />
     </div>
   );

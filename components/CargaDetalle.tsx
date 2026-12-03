@@ -8,6 +8,7 @@ import { subirArchivo } from "@/lib/subirArchivo";
 import {
   agregarCamion,
   borrarCamion,
+  borrarCarga,
   guardarCamion,
   guardarDatosCarga,
   reabrirCarga,
@@ -33,9 +34,10 @@ type Props = {
   op: { cliente: string | null; producto: string | null } | null;
   origenes: Origen[];
   origenesLibres?: boolean;
+  esAdmin?: boolean;
 };
 
-export default function CargaDetalle({ carga, camiones, plantas, productos, productores, comenzadaPor, op, origenes, origenesLibres }: Props) {
+export default function CargaDetalle({ carga, camiones, plantas, productos, productores, comenzadaPor, op, origenes, origenesLibres, esAdmin }: Props) {
   const router = useRouter();
   const [pend, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -246,6 +248,24 @@ export default function CargaDetalle({ carga, camiones, plantas, productos, prod
             className="text-sm text-slate-500 underline"
           >
             Volver a abrir la carga
+          </button>
+        )}
+        {esAdmin && (
+          <button
+            type="button"
+            disabled={pend}
+            onClick={() => {
+              if (!window.confirm(`¿Borrar la carga del ${carga.cv} con sus ${camiones.length} camiones y sus calidades? No se puede deshacer.`)) return;
+              setError(null);
+              start(async () => {
+                const r = await borrarCarga(carga.id);
+                if (!r.ok) setError(r.error);
+                else router.push("/calidad/carga");
+              });
+            }}
+            className="mt-4 block text-xs text-red-600 underline"
+          >
+            Borrar esta carga (por ejemplo, si era de prueba)
           </button>
         )}
       </section>
