@@ -1053,7 +1053,7 @@ async function guardar(silencioso) {
   const item = { id: actualId, fecha: new Date().toISOString(), S: clone(S), Q: clone(Q),
     resumen: { nombre: S.titulo, producto: S.producto, cliente: Q.cliente, numero: Q.numero, tn: S.tn, precio: S.precio, margenTN: R.margenTN, profit: R.profit } };
   await Store.guardarSim(item);
-  Store.lsSet('ultima', actualId); guardarBorrador();
+  Store.lsSet('ultima', actualId); Store.lsSet('cambio', 0); guardarBorrador();
   if (!silencioso) toast('Simulación guardada');
   await cargarHist();
 }
@@ -1071,13 +1071,13 @@ function renderHist() {
       <td><div class="row"><button class="btn o" data-abrir="${esc(h.id)}">Abrir</button><button class="btn x" data-copiar="${esc(h.id)}">Duplicar</button><button class="btn x" data-borrar="${esc(h.id)}">Eliminar</button></div></td></tr>`; }).join('') + '</tbody>' : '';
   $('#hStore').textContent = Store.db ? 'sincronizado entre tus dispositivos' : 'guardado en este navegador';
 }
-function abrir(id, duplicar) {
+function abrir(id, duplicar, silencioso) {
   const h = HIST.find(x => x.id === id); if (!h) return;
   S = clone(h.S); S.producto = renProd(S.producto); Q = clone(h.Q); actualId = duplicar ? null : id;
   S.titulo = S.titulo || h.resumen?.nombre || '';
   if (duplicar) { Q.numero = ''; Q.fecha = hoyISO(); S.titulo = S.titulo ? S.titulo + ' (copia)' : ''; }
-  Store.lsSet('ultima', actualId); guardarBorrador();
-  cargarFormSim(); cargarFormQ(); ir('simular'); toast(duplicar ? 'Copia lista para editar' : 'Simulación abierta');
+  Store.lsSet('ultima', actualId); Store.lsSet('cambio', duplicar ? Date.now() : 0); guardarBorrador();
+  cargarFormSim(); cargarFormQ(); ir('simular'); if (!silencioso) toast(duplicar ? 'Copia lista para editar' : 'Simulación abierta');
 }
 
 
@@ -1167,6 +1167,13 @@ document.addEventListener('click', async e => {
 $('#bPreset').onclick = async () => { if (await pedirConfirmacion('Se arranca una simulación nueva, en blanco, con la plantilla elegida. Lo que no guardaste se pierde. ¿Seguir?')) { S = PRESETS[$('#preset').value](); S.objetivoPct = null; tcEnSim(); actualId = null; Q.numero = ''; Q.precio = S.precio; renderTarifas(); cargarFormSim(); sincronizarQDesdeSim(true); $('#inTitulo').focus(); toast('Simulación nueva: ponele un nombre'); } };
 $('#dlgOk').textContent = 'Confirmar';
 $('#bGuardar').onclick = () => guardar(false);
+let tAuto = null;
+document.addEventListener('input', e => {
+  if (!e.target.closest('#v-simular, #v-cotizar')) return;
+  Store.lsSet('cambio', Date.now());
+  clearTimeout(tAuto);
+  tAuto = setTimeout(() => { if ((S.titulo || '').trim()) guardar(true).catch(() => {}); }, 2000);
+});
 $('#objUsar').onclick = () => { const p = precioObjetivo(S, T, objetivoActual(), 'profit'); if (isFinite(p)) { S.precio = Math.round(p * 100) / 100; Q.precio = S.precio; cargarFormSim(); cargarFormQ(); toast('Precio actualizado'); } };
 $('#bPDF').onclick = descargarPDF;
 $('#bFijar').onclick = () => { if (FIJOS.length >= 3) FIJOS.shift(); FIJOS.push({ nombre: nombreEsc(S), hora: new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }), S: clone(S) }); Store.lsSet('fijos', FIJOS); renderComparar(); toast('Escenario fijado: cambiá datos y compará'); };
@@ -1239,9 +1246,13 @@ async function iniciar() {
     } catch (e) {}
   }
   await cargarHist();
-  if (!hayUltima) {
-    const mia = HIST.find(h => !h.usuario || !MIEMAIL || h.usuario === MIEMAIL);
-    if (mia) { abrir(mia.id, false); ir(location.hash.slice(1) || 'simular'); hayUltima = true; }
+  // Compu y teléfono: se abre la última guardada (en cualquier equipo), salvo que en este equipo
+  // haya cambios sin guardar más nuevos que esa.
+  const mia = HIST.find(h => !h.usuario || !MIEMAIL || h.usuario === MIEMAIL);
+  const cambio = +Store.lsGet('cambio', 0) || 0;
+  if (mia && !(hayUltima && cambio && cambio > Date.parse(mia.fecha))) {
+    if (!(hayUltima && actualId === mia.id && !cambio && JSON.stringify(S) === JSON.stringify(mia.S))) abrir(mia.id, false, true);
+    ir(location.hash.slice(1) || 'simular'); hayUltima = true;
   }
   cargarVentas(false);
   if (GAS) cargarTC(!hayUltima);
