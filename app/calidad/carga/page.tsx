@@ -2,7 +2,8 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getPerfilActual } from "@/lib/supabase/profile";
 import ListaCargas, { type CargaEnCurso } from "@/components/ListaCargas";
-import type { Programada } from "@/lib/controlCarga";
+import { type Programada, cvDeProgramada } from "@/lib/controlCarga";
+import { origenesPorCv } from "@/lib/origenCarga";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +47,15 @@ export default async function ControlCargaPage() {
     tn: (c.carga_camiones ?? []).reduce((a: number, x: any) => a + ((x.bolsas ?? 0) * (x.kg_bolsa ?? 0)) / 1000, 0),
   }));
 
+  const programadas = (prog ?? []) as Programada[];
+  const origenes = await origenesPorCv(programadas.map(cvDeProgramada));
+  const stockPorCv = Object.fromEntries(
+    Array.from(origenes.entries()).map(([cv, os]) => [
+      cv,
+      os.map((o) => ({ planta: o.planta, producto: o.producto, productor: o.productor, tn: o.tn })),
+    ])
+  );
+
   return (
     <div className="max-w-2xl">
       <Link href="/calidad" className="text-sm text-gray-500 hover:text-brand-navy">
@@ -56,7 +66,7 @@ export default async function ControlCargaPage() {
         Tocá <b>Comenzar carga</b> cuando arranca la carga de un CV. Después: calidad general y, por cada camión, foto vacío,
         plástico, calada y foto cargado.
       </p>
-      <ListaCargas programadas={(prog ?? []) as Programada[]} enCurso={curso} hoy={hoy} />
+      <ListaCargas programadas={programadas} enCurso={curso} hoy={hoy} stockPorCv={stockPorCv} />
     </div>
   );
 }

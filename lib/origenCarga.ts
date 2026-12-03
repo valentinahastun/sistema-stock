@@ -1,0 +1,70 @@
+import { createClient } from "@/lib/supabase/server";
+
+// De dónde sale la mercadería de un CV según el stock: planta, producto y productor de los
+// lotes con ese CV que todavía tienen stock (los más grandes primero).
+export type Origen = {
+  planta_id: string;
+  planta: string;
+  producto_id: string;
+  producto: string;
+  productor_id: string | null;
+  productor: string | null;
+  tn: number;
+};
+
+const sinTildes = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().trim();
+
+export async function origenesPorCv(cvs: string[]): Promise<Map<string, Origen[]>> {
+  const res = new Map<string, Origen[]>();
+  const lista = Array.from(new Set(cvs.filter(Boolean)));
+  if (!lista.length) return res;
+  const sb = createClient();
+  const { data: lotes } = await sb
+    .from("lotes")
+    .select("id, cv, planta_id, producto_id, productor_id, plantas(nombre), productos(nombre), productores(nombre)")
+    .in("cv", lista);
+  const ids = (lotes ?? []).map((l: any) => l.id);
+  if (!ids.length) return res;
+  const { data: stock } = await sb.from("stock_lotes").select("lote_id, stock_actual_tn").in("lote_id", ids).gt("stock_actual_tn", 0.0005);
+  const tnDe = new Map((stock ?? []).map((s: any) => [s.lote_id as string, Number(s.stock_actual_tn)]));
+  const uno = (x: any) => (Array.isArray(x) ? x[0] : x)?.nombre ?? null;
+
+  (lotes ?? []).forEach((l: any) => {
+    const tn = tnDe.get(l.id);
+    if (!tn) return;
+    const arr = res.get(l.cv) ?? [];
+    // Se agrupa por planta + producto + productor
+    const k = arr.find((o) => o.planta_id === l.planta_id && o.producto_id === l.producto_id && o.productor_id === l.productor_id);
+    if (k) k.tn += tn;
+    else
+      arr.push({
+        planta_id: l.planta_id,
+        planta: uno(l.plantas) ?? "",
+        producto_id: l.producto_id,
+        producto: uno(l.productos) ?? "",
+        productor_id: l.productor_id ?? null,
+        productor: uno(l.productores),
+        tn,
+      });
+    res.set(l.cv, arr);
+  });
+  res.forEach((arr) => arr.sort((a, b) => b.tn - a.tn));
+  return res;
+}
+
+// Para comenzar la carga: si el stock del CV está en varias plantas, se elige la de
+// "dónde se carga"; después producto y productor si son únicos en esa planta.
+export function elegirOrigen(origenes: Origen[], lugar: string | null | undefined) {
+  let candidatos = origenes;
+  const plantas = Array.from(new Set(origenes.map((o) => o.planta_id)));
+  if (plantas.length > 1 && lugar) {
+    const l = sinTildes(lugar);
+    const enLugar = origenes.filter((o) => l.includes(sinTildes(o.planta)) || sinTildes(o.planta).includes(l));
+    if (enLugar.length) candidatos = enLugar;
+  }
+  const unico = <K extends "planta_id" | "producto_id" | "productor_id">(k: K) => {
+    const vs = Array.from(new Set(candidatos.map((o) => o[k]).filter(Boolean)));
+    return vs.length === 1 ? (vs[0] as string) : null;
+  };
+  return { planta_id: unico("planta_id"), producto_id: unico("producto_id"), productor_id: unico("productor_id") };
+}

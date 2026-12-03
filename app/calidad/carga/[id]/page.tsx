@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getPerfilActual } from "@/lib/supabase/profile";
 import CargaDetalle from "@/components/CargaDetalle";
 import type { Camion, Carga } from "@/lib/controlCarga";
+import { origenesPorCv } from "@/lib/origenCarga";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,7 @@ export default async function CargaPage({ params }: { params: { id: string } }) 
     sb.from("productores").select("id, nombre").order("nombre"),
     carga.comenzada_por ? sb.from("profiles").select("nombre").eq("id", carga.comenzada_por).maybeSingle() : Promise.resolve({ data: null }),
   ]);
+  const origenes = (await origenesPorCv([carga.cv])).get(carga.cv) ?? [];
   let op: { cliente: string | null; producto: string | null } | null = null;
   if (carga.op_clave) {
     const { data } = await sb.rpc("cargas_programadas");
@@ -43,6 +45,7 @@ export default async function CargaPage({ params }: { params: { id: string } }) 
         productores={productores ?? []}
         comenzadaPor={(quien as any)?.nombre ?? null}
         op={op}
+        origenes={origenes}
       />
     </div>
   );

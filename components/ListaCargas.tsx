@@ -19,7 +19,19 @@ export type CargaEnCurso = {
 
 const fechaCorta = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 
-export default function ListaCargas({ programadas, enCurso, hoy }: { programadas: Programada[]; enCurso: CargaEnCurso[]; hoy: string }) {
+export type StockCv = { planta: string; producto: string; productor: string | null; tn: number };
+
+export default function ListaCargas({
+  programadas,
+  enCurso,
+  hoy,
+  stockPorCv = {},
+}: {
+  programadas: Programada[];
+  enCurso: CargaEnCurso[];
+  hoy: string;
+  stockPorCv?: Record<string, StockCv[]>;
+}) {
   const router = useRouter();
   const [pend, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -51,6 +63,18 @@ export default function ListaCargas({ programadas, enCurso, hoy }: { programadas
           <div className="text-xs text-slate-500">
             {p.cliente ?? ""} · carga {fechaCorta(p.fecha_carga_planta)}
           </div>
+          {(stockPorCv[cvDeProgramada(p)] ?? []).length > 0 ? (
+            <ul className="mt-1 space-y-0.5 text-xs text-slate-700">
+              {stockPorCv[cvDeProgramada(p)].slice(0, 4).map((o, i) => (
+                <li key={i}>
+                  📦 {o.planta} · {o.producto}
+                  {o.productor ? ` · ${o.productor}` : ""} · {fmtTn(o.tn)} tn
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="mt-1 text-xs text-amber-700">Sin stock asignado a este CV todavía</div>
+          )}
         </div>
         <button
           type="button"

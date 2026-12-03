@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import CalidadForm, { type OpcionCatalogo } from "@/components/CalidadForm";
+import type { Origen } from "@/lib/origenCarga";
 import { subirArchivo } from "@/lib/subirArchivo";
 import {
   agregarCamion,
@@ -30,9 +31,10 @@ type Props = {
   productores: OpcionCatalogo[];
   comenzadaPor: string | null;
   op: { cliente: string | null; producto: string | null } | null;
+  origenes: Origen[];
 };
 
-export default function CargaDetalle({ carga, camiones, plantas, productos, productores, comenzadaPor, op }: Props) {
+export default function CargaDetalle({ carga, camiones, plantas, productos, productores, comenzadaPor, op, origenes }: Props) {
   const router = useRouter();
   const [pend, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -102,6 +104,17 @@ export default function CargaDetalle({ carga, camiones, plantas, productos, prod
 
       {error && <p className="whitespace-pre-line rounded bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
+      <OrigenCarga
+        carga={carga}
+        plantas={plantas}
+        productos={productos}
+        productores={productores}
+        origenes={origenes}
+        enCurso={enCurso}
+        pend={pend}
+        guardar={(c) => correr(() => guardarDatosCarga(carga.id, c))}
+      />
+
       {/* 1. Calidad general */}
       <section>
         <h2 className="mb-2 font-semibold text-brand-navy">1. Calidad general de la mercadería</h2>
@@ -109,6 +122,7 @@ export default function CargaDetalle({ carga, camiones, plantas, productos, prod
           <p className="rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">✅ Calidad general cargada.</p>
         ) : enCurso ? (
           <CalidadForm
+            key={`${carga.planta_id}-${carga.producto_id}-${carga.productor_id}`}
             plantas={plantas}
             productos={productos}
             productores={productores}
@@ -233,6 +247,102 @@ export default function CargaDetalle({ carga, camiones, plantas, productos, prod
         )}
       </section>
     </div>
+  );
+}
+
+// De dónde sale la mercadería: planta, producto y productor (los completa el stock del CV;
+// se pueden cambiar). Lo usan la calidad general y las caladas.
+function OrigenCarga({
+  carga,
+  plantas,
+  productos,
+  productores,
+  origenes,
+  enCurso,
+  pend,
+  guardar,
+}: {
+  carga: Carga;
+  plantas: OpcionCatalogo[];
+  productos: OpcionCatalogo[];
+  productores: OpcionCatalogo[];
+  origenes: Origen[];
+  enCurso: boolean;
+  pend: boolean;
+  guardar: (c: { planta_id?: string | null; producto_id?: string | null; productor_id?: string | null }) => void;
+}) {
+  const falta = !carga.planta_id || !carga.producto_id;
+  const [editar, setEditar] = useState(false);
+  const nombre = (l: OpcionCatalogo[], id: string | null) => l.find((x) => x.id === id)?.nombre ?? null;
+  const Sel = ({ campo, lista, label }: { campo: "planta_id" | "producto_id" | "productor_id"; lista: OpcionCatalogo[]; label: string }) => (
+    <label className="block text-xs text-slate-600">
+      {label}
+      <select
+        value={carga[campo] ?? ""}
+        disabled={pend}
+        onChange={(e) => guardar({ [campo]: e.target.value || null })}
+        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm"
+      >
+        <option value="">—</option>
+        {lista.map((x) => (
+          <option key={x.id} value={x.id}>
+            {x.nombre}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  return (
+    <section className={"rounded-xl p-3 ring-1 " + (falta ? "bg-amber-50 ring-amber-200" : "bg-white ring-slate-200")}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="text-sm">
+          <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Mercadería que se carga</div>
+          <div className="mt-1">
+            <b>{nombre(plantas, carga.planta_id) ?? "Planta ?"}</b> · {nombre(productos, carga.producto_id) ?? "Producto ?"} ·{" "}
+            {nombre(productores, carga.productor_id) ?? (origenes.length > 1 ? "varios productores" : "productor —")}
+          </div>
+          {falta && <div className="mt-1 text-xs text-amber-800">Completá planta y producto para poder cargar la calidad.</div>}
+        </div>
+        {enCurso && !falta && (
+          <button type="button" onClick={() => setEditar(!editar)} className="shrink-0 text-xs text-sky-700 underline">
+            {editar ? "Listo" : "Cambiar"}
+          </button>
+        )}
+      </div>
+      {enCurso && (falta || editar) && (
+        <div className="mt-3 space-y-3">
+          {origenes.length > 0 && (
+            <div>
+              <div className="mb-1 text-xs text-slate-600">Stock de este CV:</div>
+              <div className="flex flex-col gap-1">
+                {origenes.map((o, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    disabled={pend}
+                    onClick={() => guardar({ planta_id: o.planta_id, producto_id: o.producto_id, productor_id: o.productor_id })}
+                    className={
+                      "rounded-lg border px-3 py-2 text-left text-sm " +
+                      (o.planta_id === carga.planta_id && o.producto_id === carga.producto_id && o.productor_id === carga.productor_id
+                        ? "border-brand-green bg-emerald-50"
+                        : "border-slate-300 bg-white")
+                    }
+                  >
+                    📦 {o.planta} · {o.producto}
+                    {o.productor ? ` · ${o.productor}` : ""} · {fmtTn(o.tn)} tn
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <Sel campo="planta_id" lista={plantas} label="Planta" />
+            <Sel campo="producto_id" lista={productos} label="Producto" />
+            <Sel campo="productor_id" lista={productores} label="Productor" />
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -405,6 +515,7 @@ function FichaCamion({
           <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">✅ Calada cargada.</p>
         ) : enCurso ? (
           <CalidadForm
+            key={`${carga.planta_id}-${carga.producto_id}-${carga.productor_id}`}
             plantas={plantas}
             productos={productos}
             productores={productores}

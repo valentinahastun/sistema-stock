@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getPerfilActual } from "@/lib/supabase/profile";
 import { normalizarCv } from "@/lib/cv";
 import { patenteNormal } from "@/lib/controlCarga";
+import { elegirOrigen, origenesPorCv } from "@/lib/origenCarga";
 
 type Resultado<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -40,21 +41,20 @@ export async function comenzarCarga(datos: {
     const { data: ya } = await sb.from("cargas").select("id").eq("cv", cv).eq("estado", "en_curso").maybeSingle();
     if (ya) return { ok: true, id: ya.id };
 
-    const [{ data: lotes }, { data: plantas }, { data: productos }] = await Promise.all([
-      sb.from("lotes").select("planta_id, producto_id, productor_id").eq("cv", cv),
+    const [origenes, { data: plantas }, { data: productos }] = await Promise.all([
+      origenesPorCv([cv]),
       sb.from("plantas").select("id, nombre"),
       sb.from("productos").select("id, nombre"),
     ]);
-    const unico = (k: "planta_id" | "producto_id" | "productor_id") => {
-      const vs = Array.from(new Set((lotes ?? []).map((l: any) => l[k]).filter(Boolean)));
-      return vs.length === 1 ? (vs[0] as string) : null;
-    };
-    let planta_id = unico("planta_id");
+    // Primero el stock del CV (planta, mercadería y productor); si no hay, "dónde se carga"
+    // y el producto de la operación
+    const elegido = elegirOrigen(origenes.get(cv) ?? [], datos.lugar);
+    let planta_id = elegido.planta_id;
     if (!planta_id && datos.lugar) {
       const l = sinTildes(datos.lugar);
       planta_id = (plantas ?? []).find((p: any) => l.includes(sinTildes(p.nombre)) || sinTildes(p.nombre).includes(l))?.id ?? null;
     }
-    let producto_id = unico("producto_id");
+    let producto_id = elegido.producto_id;
     if (!producto_id && datos.producto) {
       const pr = sinTildes(datos.producto);
       producto_id = (productos ?? []).find((p: any) => sinTildes(p.nombre) === pr)?.id
@@ -69,7 +69,7 @@ export async function comenzarCarga(datos: {
         cv,
         planta_id,
         producto_id,
-        productor_id: unico("productor_id"),
+        productor_id: elegido.productor_id,
         tn_objetivo: datos.tn ?? null,
       })
       .select("id")
@@ -84,7 +84,13 @@ export async function comenzarCarga(datos: {
 
 export async function guardarDatosCarga(
   id: string,
-  cambios: { muestra_testigo?: boolean | null; observaciones?: string | null; planta_id?: string | null; producto_id?: string | null }
+  cambios: {
+    muestra_testigo?: boolean | null;
+    observaciones?: string | null;
+    planta_id?: string | null;
+    producto_id?: string | null;
+    productor_id?: string | null;
+  }
 ): Promise<Resultado> {
   try {
     await habilitado();
