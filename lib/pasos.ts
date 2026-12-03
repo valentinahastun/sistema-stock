@@ -57,6 +57,20 @@ export type Alerta = {
 
 export type Paso = { codigo: string; nombre: string; ayuda?: string };
 
+// Plazo de pago largo ("30 dias de la descarga" -> 30). Igual que op_plazo_cobro en Supabase.
+export function plazoCobro(o: Operacion): number | null {
+  const p = o.payment_terms ?? "";
+  if (!/(descarga|arribo|llegada|arrival|discharg|after)/i.test(p)) return null;
+  if (/d[ií]a\s+sig/i.test(p)) return 1;
+  const m = p.match(/(\d{1,3})\s*(d[ií]as?|days?)/i);
+  return m ? Number(m[1]) : null;
+}
+
+const pasoCobranza = (o: Operacion): Paso =>
+  plazoCobro(o) != null
+    ? { codigo: "cobranza", nombre: "Cobranza", ayuda: `Plazo: ${(o.payment_terms ?? "").trim()}` }
+    : { codigo: "cobranza", nombre: "Cobranza" };
+
 export const anticipoAuto = (o: Operacion) => /(anticip|advance|adelant|previo)/i.test(o.payment_terms ?? "");
 export const conAnticipo = (o: Operacion) => o.pide_anticipo ?? anticipoAuto(o);
 
@@ -151,7 +165,7 @@ function pasosTerrestre(o: Operacion): Paso[] {
     { codigo: "originales", nombre: "Originales completos", ayuda: "Fito, CO, factura, MIC/CRT y PL" },
     { codigo: "cruce", nombre: "Cruce OK", ayuda: "Se marca cuando le mandamos al transporte el OK de cruce" },
     { codigo: "descarga", nombre: "Descarga en destino", ayuda: "Lo avisa el transporte por mail (conformes)" },
-    { codigo: "cobranza", nombre: "Cobranza" },
+    pasoCobranza(o),
   );
   return lista;
 }
@@ -182,7 +196,7 @@ export function pasos(o: Operacion): Paso[] {
   );
   const liberacion = { codigo: "liberacion_bl", nombre: "Liberación del BL" };
   const envio = { codigo: "envio_docs", nombre: "Envío de documentos" };
-  const cobro = { codigo: "cobranza", nombre: "Cobranza" };
+  const cobro = pasoCobranza(o);
   if (!liberaAlCobrar(o)) lista.push(liberacion);
   // CAD: se mandan los documentos y después se cobra. Copy docs: al revés.
   if (esCopyDocs(o)) lista.push(cobro, envio);
