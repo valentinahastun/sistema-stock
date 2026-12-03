@@ -111,7 +111,7 @@ export function drafts(o: Operacion, hechos?: Map<string, Hito>): Paso[] {
     { codigo: "dr_fito", nombre: "Fitosanitario (Reymar)" },
     { codigo: "dr_bl", nombre: "BL (forwarder)" },
     { codigo: "dr_pl", nombre: "Packing list" },
-    { codigo: "dr_factura", nombre: "Factura Argreen" },
+    // La factura Argreen no va con los drafts: se hace con el BL original (fechado)
     ...(o.silver ? [{ codigo: "dr_factura_silver", nombre: "Factura Silver" }] : []),
     ...(pideGmo(hechos) ? [{ codigo: "dr_gmo", nombre: "GMO (Reymar)" }] : []),
   ];
