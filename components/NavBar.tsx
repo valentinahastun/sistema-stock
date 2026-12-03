@@ -70,14 +70,15 @@ export default async function NavBar() {
 
   return (
     <header className="border-b bg-brand-navy text-white">
-      <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-6">
-          <Link href="/" aria-label="Inicio">
-            <Image src="/logo.png" alt="ARGREEN" width={100} height={29} />
-          </Link>
+      {/* En el teléfono: logo y usuario arriba, el menú abajo en dos renglones (si no, no entra) */}
+      <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <Link href="/" aria-label="Inicio" className="order-1 shrink-0">
+          <Image src="/logo.png" alt="ARGREEN" width={100} height={29} />
+        </Link>
+        <div className="order-3 w-full md:order-2 md:w-auto md:flex-1">
           <MenuPrincipal grupos={grupos} />
         </div>
-        <div className="flex items-center gap-3 text-sm text-gray-200">
+        <div className="order-2 md:order-3 flex items-center gap-3 text-sm text-gray-200">
           <span>{a.nombre}</span>
           <Link href="/contrasena" className="text-gray-300 hover:text-white underline">
             Contraseña

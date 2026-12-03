@@ -107,9 +107,10 @@ input:disabled,select:disabled{opacity:.75;cursor:not-allowed}
 <!-- SIMULAR -->
 <section class="v on" id="v-simular">
 <div class="row" style="margin-bottom:14px">
+ <label style="flex:2 1 260px">Nombre de la simulación<input type="text" autocomplete="off" data-k="titulo" id="inTitulo" placeholder="Ej: Alubia Argelia AGT 980"></label>
  <label style="flex:1 1 220px">Plantilla
   <select id="preset"><option value="bsas">Legumbres · Puerto Bs As</option><option value="chile">Legumbres · Chile</option><option value="azucar">Azúcar · camión</option></select></label>
- <button class="btn o" id="bPreset" style="align-self:flex-end">Cargar plantilla</button>
+ <button class="btn o" id="bPreset" style="align-self:flex-end">Nueva simulación</button>
  <button class="btn o" id="bModo" style="align-self:flex-end">Ver todo</button>
  <button class="btn" id="bGuardar" style="align-self:flex-end">Guardar simulación</button>
 </div>
@@ -718,7 +719,7 @@ const Store = {
     this.lsSet('historial', this.lsGet('historial', []).filter(x => x.id !== id));
   }
 };
-const guardarBorrador = () => Store.lsSet('borrador', { S, Q });
+const guardarBorrador = () => Store.lsSet('borrador', { S, Q, id: actualId });
 
 
 // Tipo de cambio del día: oficial = BNA divisa comprador; billete = dólar blue venta (finanzasargy).
@@ -1042,10 +1043,17 @@ async function cargarVentas(forzar) {
 
 let HIST = [], actualId = null, MIEMAIL = '';
 async function guardar(silencioso) {
+  S.titulo = (S.titulo || '').trim();
+  if (!S.titulo) {
+    if (silencioso) S.titulo = [S.producto, Q.cliente].filter(Boolean).join(' · ') || 'Sin nombre';
+    else { ir('simular'); $('#inTitulo').focus(); toast('Ponele un nombre a la simulación para guardarla'); return; }
+    $('#inTitulo').value = S.titulo;
+  }
   if (!actualId) actualId = 'sim_' + Date.now();
   const item = { id: actualId, fecha: new Date().toISOString(), S: clone(S), Q: clone(Q),
-    resumen: { producto: S.producto, cliente: Q.cliente, numero: Q.numero, tn: S.tn, precio: S.precio, margenTN: R.margenTN, profit: R.profit } };
+    resumen: { nombre: S.titulo, producto: S.producto, cliente: Q.cliente, numero: Q.numero, tn: S.tn, precio: S.precio, margenTN: R.margenTN, profit: R.profit } };
   await Store.guardarSim(item);
+  Store.lsSet('ultima', actualId); guardarBorrador();
   if (!silencioso) toast('Simulación guardada');
   await cargarHist();
 }
@@ -1057,8 +1065,8 @@ function renderHist() {
   const q = ($('#hBuscar').value || '').toLowerCase();
   const xs = HIST.filter(h => JSON.stringify(h.resumen || {}).toLowerCase().includes(q));
   $('#hVacio').textContent = xs.length ? '' : (HIST.length ? 'Nada coincide con la búsqueda.' : 'Todavía no guardaste simulaciones. Usá "Guardar simulación" o descargá un PDF y aparecen acá.');
-  $('#tHist').innerHTML = xs.length ? '<thead><tr><th>Fecha</th><th>N°</th><th>Cliente</th><th>Producto</th><th class="num">TN</th><th class="num">Precio</th><th class="num">Margen/TN</th><th class="num">Profit</th><th></th></tr></thead><tbody>' +
-    xs.map(h => { const r = h.resumen || {}; return `<tr><td>${esc(new Date(h.fecha).toLocaleDateString('es-AR'))}</td><td>${esc(r.numero || '-')}</td><td>${esc(r.cliente || '-')}${h.usuario && h.usuario !== MIEMAIL ? '<small>' + esc(h.usuario) + '</small>' : ''}</td><td>${esc(r.producto)}</td>
+  $('#tHist').innerHTML = xs.length ? '<thead><tr><th>Nombre</th><th>Fecha</th><th>N°</th><th>Cliente</th><th>Producto</th><th class="num">TN</th><th class="num">Precio</th><th class="num">Margen/TN</th><th class="num">Profit</th><th></th></tr></thead><tbody>' +
+    xs.map(h => { const r = h.resumen || {}; return `<tr${h.id === actualId ? ' style="background:#56bd8b1a"' : ''}><td data-l="Nombre"><b>${esc(r.nombre || h.S?.titulo || '-')}</b></td><td data-l="Fecha">${esc(new Date(h.fecha).toLocaleDateString('es-AR'))}</td><td>${esc(r.numero || '-')}</td><td>${esc(r.cliente || '-')}${h.usuario && h.usuario !== MIEMAIL ? '<small>' + esc(h.usuario) + '</small>' : ''}</td><td>${esc(r.producto)}</td>
       <td class="num">${f2(+r.tn)}</td><td class="num">${f2(+r.precio)}</td><td class="num${r.margenTN < 0 ? ' neg' : ''}">${f2(+r.margenTN)}</td><td class="num">${f0(+r.profit)}</td>
       <td><div class="row"><button class="btn o" data-abrir="${esc(h.id)}">Abrir</button><button class="btn x" data-copiar="${esc(h.id)}">Duplicar</button><button class="btn x" data-borrar="${esc(h.id)}">Eliminar</button></div></td></tr>`; }).join('') + '</tbody>' : '';
   $('#hStore').textContent = Store.db ? 'sincronizado entre tus dispositivos' : 'guardado en este navegador';
@@ -1066,7 +1074,9 @@ function renderHist() {
 function abrir(id, duplicar) {
   const h = HIST.find(x => x.id === id); if (!h) return;
   S = clone(h.S); S.producto = renProd(S.producto); Q = clone(h.Q); actualId = duplicar ? null : id;
-  if (duplicar) { Q.numero = ''; Q.fecha = hoyISO(); }
+  S.titulo = S.titulo || h.resumen?.nombre || '';
+  if (duplicar) { Q.numero = ''; Q.fecha = hoyISO(); S.titulo = S.titulo ? S.titulo + ' (copia)' : ''; }
+  Store.lsSet('ultima', actualId); guardarBorrador();
   cargarFormSim(); cargarFormQ(); ir('simular'); toast(duplicar ? 'Copia lista para editar' : 'Simulación abierta');
 }
 
@@ -1154,13 +1164,13 @@ document.addEventListener('click', async e => {
   else if (b.id === 'bFlete') { const opts = S.lineas.filter(l => l.grupo === 3); const cur = opts.findIndex(l => l.flete); opts.forEach(l => l.flete = false);
     const nx = opts[(cur + 1) % opts.length]; if (nx) nx.flete = true; renderLineas(); renderRapidos(); calc(); }
 });
-$('#bPreset').onclick = async () => { if (await pedirConfirmacion('Se reemplazan los datos actuales por la plantilla. ¿Seguir?')) { S = PRESETS[$('#preset').value](); S.objetivoPct = null; tcEnSim(); actualId = null; Q.numero = ''; Q.precio = S.precio; renderTarifas(); cargarFormSim(); sincronizarQDesdeSim(true); toast('Plantilla cargada'); } };
+$('#bPreset').onclick = async () => { if (await pedirConfirmacion('Se arranca una simulación nueva, en blanco, con la plantilla elegida. Lo que no guardaste se pierde. ¿Seguir?')) { S = PRESETS[$('#preset').value](); S.objetivoPct = null; tcEnSim(); actualId = null; Q.numero = ''; Q.precio = S.precio; renderTarifas(); cargarFormSim(); sincronizarQDesdeSim(true); $('#inTitulo').focus(); toast('Simulación nueva: ponele un nombre'); } };
 $('#dlgOk').textContent = 'Confirmar';
 $('#bGuardar').onclick = () => guardar(false);
 $('#objUsar').onclick = () => { const p = precioObjetivo(S, T, objetivoActual(), 'profit'); if (isFinite(p)) { S.precio = Math.round(p * 100) / 100; Q.precio = S.precio; cargarFormSim(); cargarFormQ(); toast('Precio actualizado'); } };
 $('#bPDF').onclick = descargarPDF;
 $('#bFijar').onclick = () => { if (FIJOS.length >= 3) FIJOS.shift(); FIJOS.push({ nombre: nombreEsc(S), hora: new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }), S: clone(S) }); Store.lsSet('fijos', FIJOS); renderComparar(); toast('Escenario fijado: cambiá datos y compará'); };
-function aplicarModo(m) { $('#v-simular').classList.toggle('rapido', m === 'rapido'); $('#bModo').textContent = m === 'rapido' ? 'Ver todo' : 'Modo rápido'; Store.lsSet('modo', m); }
+function aplicarModo(m) { $('#v-simular').classList.toggle('rapido', m === 'rapido'); $('#bModo').textContent = m === 'rapido' ? 'Ver todo' : 'Modo rápido'; Store.lsSet('modo2', m); }
 $('#bModo').onclick = () => aplicarModo($('#v-simular').classList.contains('rapido') ? 'completo' : 'rapido');
 $('#bVentas').onclick = () => cargarVentas(true);
 $('#bPrecioSim').onclick = () => { Q.precio = S.precio; cargarFormQ(); renderCotizar(); };
@@ -1187,10 +1197,14 @@ function mezclarTarifas(t) {
 }
 async function iniciar() {
   T = mezclarTarifas(Store.lsGet('tarifas', null)); tMeta = Store.lsGet('tarifasMeta', null);
-  // Cada vez que se abre arranca una cotización nueva, en blanco (lo guardado está en Historial)
+  // Al entrar se ve la última simulación: la que quedó abierta en este equipo, o si no, la última guardada
+  const bor = Store.lsGet('borrador', null);
+  let hayUltima = !!(bor && bor.S && bor.Q && (bor.S.titulo || bor.S.producto || bor.S.precio));
+  if (hayUltima) { S = bor.S; Q = bor.Q; actualId = bor.id || null; S.producto = renProd(S.producto); }
   ajustes = Store.lsGet('ajustes', ajustes); VENTAS = Store.lsGet('ventas', null); FIJOS = Store.lsGet('fijos', []);
-  aplicarModo(Store.lsGet('modo', innerWidth < 700 ? 'rapido' : 'completo'));
-  renderTarifas(); cargarFormSim(); sincronizarQDesdeSim(true); cargarFormQ(); ir(location.hash.slice(1) || 'simular');
+  // En el teléfono se ve todo, igual que en la compu
+  aplicarModo(Store.lsGet('modo2', 'completo'));
+  renderTarifas(); cargarFormSim(); if (!hayUltima) sincronizarQDesdeSim(true); cargarFormQ(); ir(location.hash.slice(1) || 'simular');
   if (GAS) {
     try {
       const r = await gas('init');
@@ -1224,8 +1238,13 @@ async function iniciar() {
       }
     } catch (e) {}
   }
-  cargarHist(); cargarVentas(false);
-  if (GAS) cargarTC(true);
+  await cargarHist();
+  if (!hayUltima) {
+    const mia = HIST.find(h => !h.usuario || !MIEMAIL || h.usuario === MIEMAIL);
+    if (mia) { abrir(mia.id, false); ir(location.hash.slice(1) || 'simular'); hayUltima = true; }
+  }
+  cargarVentas(false);
+  if (GAS) cargarTC(!hayUltima);
 }
 iniciar();
 }

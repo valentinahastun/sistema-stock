@@ -25,7 +25,7 @@ export default function MenuPrincipal({ grupos }: { grupos: Grupo[] }) {
   const activo = (g: Grupo) => g.base.split("|").some((b) => path === b || path.startsWith(b + "/"));
 
   return (
-    <nav ref={ref} className="flex gap-1 text-sm">
+    <nav ref={ref} className="flex flex-wrap gap-x-1 gap-y-1 text-sm -mx-3 md:mx-0">
       {grupos.map((g) => (
         <div key={g.nombre} className="relative">
           <button
@@ -40,7 +40,7 @@ export default function MenuPrincipal({ grupos }: { grupos: Grupo[] }) {
             <span className="text-[10px] opacity-70" aria-hidden="true">▾</span>
           </button>
           {abierto === g.nombre && (
-            <div className="absolute left-0 top-full mt-1 z-20 min-w-[200px] rounded-xl bg-white text-slate-700 shadow-lg ring-1 ring-slate-100 py-1.5">
+            <div className="absolute left-0 top-full mt-1 z-20 min-w-[200px] max-w-[calc(100vw-2rem)] rounded-xl bg-white text-slate-700 shadow-lg ring-1 ring-slate-100 py-1.5">
               {g.items.map((i) => (
                 <Link
                   key={i.href}
