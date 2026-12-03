@@ -265,7 +265,7 @@ export default function CargaDetalle({ carga, camiones, plantas, productos, prod
             }}
             className="mt-4 block text-xs text-red-600 underline"
           >
-            Borrar esta carga (por ejemplo, si era de prueba)
+            Borrar esta carga
           </button>
         )}
       </section>
