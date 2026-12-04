@@ -111,7 +111,6 @@ input:disabled,select:disabled{opacity:.75;cursor:not-allowed}
  <label style="flex:1 1 220px">Plantilla
   <select id="preset"><option value="bsas">Legumbres · Puerto Bs As</option><option value="chile">Legumbres · Chile</option><option value="azucar">Azúcar · camión</option></select></label>
  <button class="btn o" id="bPreset" style="align-self:flex-end">Nueva simulación</button>
- <button class="btn o" id="bModo" style="align-self:flex-end">Ver todo</button>
  <button class="btn" id="bGuardar" style="align-self:flex-end">Guardar simulación</button>
 </div>
 <div class="grid">
@@ -788,6 +787,7 @@ function pedirConfirmacion(txt) { return new Promise(res => { $('#dlgT').textCon
 
 
 function cargarFormSim() {
+  try { marcarPlantilla(); } catch (e) {}
   S.fxBlue ??= S.fx; S.cobroBillete ??= 0; S.merc.afuera ??= 0;
   if (S.merc.proceso == null || S.merc.bolsasTN == null) { const p = partesNatural(S, T); S.merc.proceso ??= p[2][1]; S.merc.bolsasTN ??= Math.round(p[3][1] * 100) / 100; }
   delete S.merc.caidaTN; delete S.merc.descarteTN;
@@ -1195,6 +1195,24 @@ document.addEventListener('click', async e => {
   else if (b.id === 'bFlete') { const opts = S.lineas.filter(l => l.grupo === 3); const cur = opts.findIndex(l => l.flete); opts.forEach(l => l.flete = false);
     const nx = opts[(cur + 1) % opts.length]; if (nx) nx.flete = true; renderLineas(); renderRapidos(); calc(); }
 });
+// Cambiar de plantilla en la simulación abierta: se mantienen nombre, precio de venta y TC
+// (y entre plantillas de legumbres también producto, TN y mercadería); cambian los costos.
+const plantillaDe = (x) => Object.keys(PRESETS).find(k => PRESETS[k]().nombre === x?.nombre) || '';
+function marcarPlantilla() { const k = plantillaDe(S); if (k) $('#preset').value = k; }
+$('#preset').onchange = async () => {
+  const nueva = $('#preset').value, actual = plantillaDe(S);
+  if (nueva === actual) return;
+  const nom = PRESETS[nueva]().nombre;
+  const mismaFamilia = nueva !== 'azucar' && actual !== 'azucar';
+  const msg = `¿Pasar esta simulación a la plantilla "${nom}"? Se mantienen el nombre, el precio de venta y el TC` +
+    (mismaFamilia ? ', el producto, las TN y el costo de la mercadería' : '') + '. Los costos de logística pasan a ser los de la plantilla.';
+  if (!(await pedirConfirmacion(msg))) { if (actual) $('#preset').value = actual; return; }
+  const v = S, n = PRESETS[nueva]();
+  Object.assign(n, { titulo: v.titulo, precio: v.precio, fx: v.fx, fxBlue: v.fxBlue, objetivoPct: v.objetivoPct ?? null });
+  if (mismaFamilia) Object.assign(n, { producto: v.producto, tn: v.tn, pesoBolsa: v.pesoBolsa, merc: v.merc });
+  S = n; Q.precio = S.precio;
+  renderTarifas(); cargarFormSim(); toast('Plantilla cambiada: ' + nom);
+};
 $('#bPreset').onclick = async () => { if (await pedirConfirmacion('Se arranca una simulación nueva, en blanco, con la plantilla elegida. Lo que no guardaste se pierde. ¿Seguir?')) { S = PRESETS[$('#preset').value](); S.objetivoPct = null; tcEnSim(); actualId = null; Q.numero = ''; Q.precio = S.precio; renderTarifas(); cargarFormSim(); sincronizarQDesdeSim(true); $('#inTitulo').focus(); toast('Simulación nueva: ponele un nombre'); } };
 $('#dlgOk').textContent = 'Confirmar';
 $('#bGuardar').onclick = () => guardar(false);
@@ -1202,8 +1220,8 @@ document.addEventListener('input', () => { ultInput = Date.now(); });
 $('#objUsar').onclick = () => { const p = precioObjetivo(S, T, objetivoActual(), 'profit'); if (isFinite(p)) { S.precio = Math.round(p * 100) / 100; Q.precio = S.precio; cargarFormSim(); cargarFormQ(); toast('Precio actualizado'); } };
 $('#bPDF').onclick = descargarPDF;
 $('#bFijar').onclick = () => { if (FIJOS.length >= 3) FIJOS.shift(); FIJOS.push({ nombre: nombreEsc(S), hora: new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }), S: clone(S) }); Store.lsSet('fijos', FIJOS); renderComparar(); toast('Escenario fijado: cambiá datos y compará'); };
-function aplicarModo(m) { $('#v-simular').classList.toggle('rapido', m === 'rapido'); $('#bModo').textContent = m === 'rapido' ? 'Ver todo' : 'Modo rápido'; Store.lsSet('modo2', m); }
-$('#bModo').onclick = () => aplicarModo($('#v-simular').classList.contains('rapido') ? 'completo' : 'rapido');
+// Siempre se ve todo (se sacó el "modo rápido")
+function aplicarModo() { $('#v-simular').classList.remove('rapido'); }
 $('#bVentas').onclick = () => cargarVentas(true);
 $('#bPrecioSim').onclick = () => { Q.precio = S.precio; cargarFormQ(); renderCotizar(); };
 $('#bNuevaQ').onclick = () => { Object.assign(Q, { numero: '', _numAuto: '', _firma: '', cliente: '', pais: '', destino: '', pago: '', obs: '', fecha: hoyISO(), precio: S.precio, _auto: {} }); actualId = null; cargarFormQ(); pistaCliente(); renderCotizar(); guardarBorrador(); toast('Cotización nueva: el número se asigna al descargar'); $('[data-q=cliente]').focus(); };
@@ -1235,7 +1253,7 @@ async function iniciar() {
   if (hayUltima) { S = bor.S; Q = bor.Q; actualId = bor.id || null; S.producto = renProd(S.producto); }
   ajustes = Store.lsGet('ajustes', ajustes); VENTAS = Store.lsGet('ventas', null); FIJOS = Store.lsGet('fijos', []);
   // En el teléfono se ve todo, igual que en la compu
-  aplicarModo(Store.lsGet('modo2', 'completo'));
+  aplicarModo();
   renderTarifas(); cargarFormSim(); if (!hayUltima) sincronizarQDesdeSim(true); cargarFormQ(); ir(location.hash.slice(1) || 'simular');
   if (GAS) {
     try {
