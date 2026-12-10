@@ -25,6 +25,7 @@ const GRUPOS: { paso: string; titulo: string; icono: string }[] = [
   { paso: "draft_modif", titulo: "Drafts para reenviar con cambios", icono: "✏️" },
   { paso: "draft_aprobado", titulo: "Consultar aprobación de drafts", icono: "📄" },
   { paso: "originales", titulo: "Originales pendientes", icono: "📦" },
+  { paso: "factura", titulo: "Facturas por hacer", icono: "🧾" },
   { paso: "gmo", titulo: "GMO pendiente", icono: "🧬" },
   { paso: "flete", titulo: "Pago de flete", icono: "🚢" },
   { paso: "cobranza", titulo: "Cobranzas", icono: "💰" },
