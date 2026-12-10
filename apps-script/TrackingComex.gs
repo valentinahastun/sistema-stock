@@ -1106,6 +1106,10 @@ const DR_DE_DOC = {
   doc_pl: 'dr_pl', doc_factura: 'dr_factura', doc_factura_silver: 'dr_factura_silver', doc_gmo: 'dr_gmo',
 };
 
+// Factura E de Argreen (la de AFIP): "30702409310_019_00005_00000330.pdf", también con
+// algo adelante ("FACTURA E 3070…", "Factura E. 3070…", "Copia de 3070…")
+const FACTURA_E = /(^|[^0-9])\d{11}_019_/;
+
 const DOCS_DRIVE = [
   { re: PESO_CALIDAD, pasos: ['doc_peso'] },
   { re: /fumigation|fumigaci/i, pasos: ['doc_fumigacion'] },
@@ -1117,7 +1121,7 @@ const DOCS_DRIVE = [
   // Terrestres: MIC/DTA y CRT (carta de porte internacional)
   { re: /(^|[^a-z])(crt|mic)([^a-z]|$)|mic\s*\/?\s*dta|carta de porte internacional|^argreen\s+\d{3,5}[a-z]\b/i, pasos: ['doc_crt'] },
   { re: /^ogm\b|(^|[^a-z])gmo([^a-z]|$)/i, pasos: ['doc_gmo'] },
-  { re: /^\d{11}_019_/, pasos: ['doc_factura'] },                 // Factura E de Argreen
+  { re: FACTURA_E, pasos: ['doc_factura'] },                      // Factura E de Argreen
   { re: /silver\s+invoice/i, pasos: ['doc_factura_silver'] },
   { re: /(^|[^a-z])h?bl([^a-z]|$)|^copy_|bill of lading/i, pasos: ['doc_bl'] },
   { re: CODIGO_BL, pasos: ['doc_bl'] },
@@ -1137,7 +1141,7 @@ const DRAFTS_DRIVE = [
   { re: { test: n => esAdjuntoDraftBl(n) }, paso: 'dr_bl' },
   { re: /^((draft|borrador)\s*)?pl\b|packing/i, paso: 'dr_pl' },
   { re: /^ogm\b|(^|[^a-z])gmo([^a-z]|$)/i, paso: 'dr_gmo' },
-  { re: /^(?!.*(proforma|silver)).*(^\d{11}_019_|factura|invoice)/i, paso: 'dr_factura' },   // la proforma no cuenta
+  { re: /^(?!.*(proforma|silver)).*((^|[^0-9])\d{11}_019_|factura|invoice)/i, paso: 'dr_factura' },   // la proforma no cuenta
   { re: /silver\s+invoice/i, paso: 'dr_factura_silver' },
 ];
 
@@ -1257,6 +1261,9 @@ function leerCarpetas() {
           if (nombraBooking(nombre, o.booking)) items.push({ clave: o.clave, paso: 'dr_bl', detalle: nombre, url: a.getUrl(),
             fecha: Utilities.formatDate(a.getDateCreated(), zona, 'yyyy-MM-dd') });
           if (DRAFTS_DRIVE.some(d => d.paso === 'dr_pl' && d.re.test(nombre))) notarPl(pls, o.clave, a, false);
+          // La factura E de AFIP es siempre la definitiva: cuenta como original aunque quede suelta en DOCUS EXPO
+          if (FACTURA_E.test(nombre)) items.push({ clave: o.clave, paso: 'doc_factura', detalle: nombre, url: a.getUrl(),
+            fecha: Utilities.formatDate(a.getDateCreated(), zona, 'yyyy-MM-dd') });
         }
         // Originales: "Docus Definitivos" / "Docus Originales", o una subcarpeta que quedó
         // con el mismo nombre "DOCUS EXPO" adentro de DOCUS EXPO (CV 26-131)
