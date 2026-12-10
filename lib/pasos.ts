@@ -111,7 +111,9 @@ export function drafts(o: Operacion, hechos?: Map<string, Hito>): Paso[] {
     { codigo: "dr_fito", nombre: "Fitosanitario (Reymar)" },
     { codigo: "dr_bl", nombre: "BL (forwarder)" },
     { codigo: "dr_pl", nombre: "Packing list" },
-    // La factura Argreen no va con los drafts: se hace con el BL original (fechado)
+    // La factura Argreen se hace con el BL original (fechado): no la piden las alertas de drafts,
+    // pero se tilda acá (y en originales) cuando se guarda en Docus Definitivos
+    { codigo: "dr_factura", nombre: "Factura Argreen", ayuda: "Se hace con el BL original. Se tilda sola al guardarla en Docus Definitivos" },
     ...(o.silver ? [{ codigo: "dr_factura_silver", nombre: "Factura Silver" }] : []),
     ...(pideGmo(hechos) ? [{ codigo: "dr_gmo", nombre: "GMO (Reymar)" }] : []),
   ];
