@@ -1,5 +1,6 @@
--- 0042: el PL se compara con las TN del contrato (op_operaciones.tn_contrato, fijas), no con la
--- TN de VENTAS, que a veces se actualiza con lo cargado. Se deshacen las que se resolvieron mal.
+-- 0042: el PL se compara con las TN del contrato: cantidad de contenedores x 24 tn (si no hay
+-- contenedores, op_operaciones.tn_contrato, fija), no con la TN de VENTAS, que a veces se
+-- actualiza con lo cargado. Se deshacen las que se resolvieron mal (26-142 y 26-134).
 
 create or replace function public.arribos_resolver_por_carga()
 returns table (cv text, cps int, descargado numeric, tn_contrato numeric)
@@ -23,7 +24,11 @@ begin
   ),
   ops as (
     select upper(regexp_replace(regexp_replace(trim(o.cv), '^CV\s*', '', 'i'), '\s+', ' ', 'g')) as cvb,
-           nullif(upper(trim(coalesce(o.lote, ''))), '') as lote, coalesce(o.tn_contrato, o.tn) as tn, o.clave, o.pl_neto_tn,
+           nullif(upper(trim(coalesce(o.lote, ''))), '') as lote, -- TN del contrato: contenedores x 24 tn (marítimas); si no hay contenedores, la primera TN de VENTAS
+           coalesce(case when nullif(trim(coalesce(o.contenedores, '')), '') is not null
+                         then 24 * array_length(regexp_split_to_array(trim(both ', ' from o.contenedores), '\s*,\s*'), 1) end,
+                    o.tn_contrato, o.tn) as tn,
+           o.clave, o.pl_neto_tn,
            exists (select 1 from op_hitos h where h.clave = o.clave and h.paso in ('dr_pl', 'doc_pl'))
            and exists (select 1 from op_hitos h where h.clave = o.clave and h.paso in ('dr_factura', 'doc_factura'))
            and exists (select 1 from op_hitos h where h.clave = o.clave and h.paso in ('dr_bl', 'doc_bl', 'doc_crt')) as docs
