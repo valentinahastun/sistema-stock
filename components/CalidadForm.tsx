@@ -119,7 +119,8 @@ export default function CalidadForm({
 }) {
   const hoy = new Date().toISOString().slice(0, 10);
   const CLAVE_BORRADOR = claveBorrador ?? CLAVE_BORRADOR_BASE;
-  const fijos: Partial<Borrador> = { ...inicial, ...(modo ? { es_calada: modo === "calada" ? "si" : "" } : {}) };
+  // La calada de cada camión se carga desde el Control de carga; acá es siempre calidad suelta
+  const fijos: Partial<Borrador> = { ...inicial, es_calada: modo === "calada" ? "si" : "" };
   const [campos, setCampos] = useState<Borrador>(() => ({ ...borradorVacio(hoy), ...fijos }));
   const [mensaje, setMensaje] = useState<
     { tipo: "ok" | "error" | "pendiente"; texto: string } | null
@@ -284,24 +285,6 @@ export default function CalidadForm({
           <input key={k} type="hidden" name={k} value={v} />
         ))}
         {modo === "calada" && <input type="hidden" name="es_calada" value="si" />}
-        {!modo && (
-        <label className="flex items-start gap-2 rounded border border-sky-200 bg-sky-50 px-3 py-2 text-sm">
-          <input
-            type="checkbox"
-            name="es_calada"
-            value="si"
-            className="mt-0.5"
-            checked={campos.es_calada === "si"}
-            onChange={(e) => actualizar("es_calada", e.target.checked ? "si" : "")}
-          />
-          <span>
-            <span className="font-medium text-sky-800">Control de carga</span>
-            <span className="block text-xs text-sky-700">
-              Calidad de un camión mientras se carga. Se ve en la operación (por el CV) con el promedio de todo lo cargado.
-            </span>
-          </span>
-        </label>
-        )}
         {campos.es_calada === "si" && (
           <div className="grid grid-cols-2 gap-4 bg-sky-50/50 rounded p-3">
             <Campo label="Patente del camión">
