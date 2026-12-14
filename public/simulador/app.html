@@ -1304,7 +1304,9 @@ async function iniciar() {
   }
   listoSync = true; guardarBorrador();
   cargarVentas(false);
-  if (GAS) cargarTC(!hayUltima);
+  // Al entrar siempre se usa el TC del día (oficial BNA divisa compra y blue venta). Una simulación
+  // abierta desde el Historial conserva el suyo hasta tocar "Usar TC de hoy".
+  if (GAS) cargarTC(true);
 }
 iniciar();
 }
