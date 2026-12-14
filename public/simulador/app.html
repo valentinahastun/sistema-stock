@@ -768,9 +768,10 @@ function pintarTC() {
   if (!TC_HOY) { el.innerHTML = ''; return; }
   const p = [];
   p.push(TC_HOY.oficial ? 'Oficial: BNA divisa compra ' + (TC_HOY.fechaOficial ? TC_HOY.fechaOficial + ' ' : '') + '<b>' + f2(TC_HOY.oficial) + '</b>' : 'No se pudo leer el BNA');
-  p.push(TC_HOY.blue ? 'Billete: blue venta <b>' + f2(TC_HOY.blue) + '</b>' : 'No se pudo leer el blue');
+  const hora = TC_HOY.blueActualizado ? new Date(TC_HOY.blueActualizado).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' }) : '';
+  p.push(TC_HOY.blue ? 'Billete: blue venta <b>' + f2(TC_HOY.blue) + '</b>' + (hora ? ' (' + hora + ' h)' : '') : 'No se pudo leer el blue');
   el.innerHTML = p.join(' · ') + ' <button class="btn x" id="bTC" type="button">Usar TC de hoy</button>';
-  $('#bTC').onclick = () => { if (tcEnSim()) { $$('[data-k="fx"],[data-k="fxBlue"]').forEach(i => { i.value = getP(S, i.dataset.k); }); calc(); guardarBorrador(); toast('TC actualizado'); } };
+  $('#bTC').onclick = async () => { try { TC_HOY = await gas('cotizaciones'); } catch (e) {} if (tcEnSim()) { pintarTC(); $$('[data-k="fx"],[data-k="fxBlue"]').forEach(i => { i.value = getP(S, i.dataset.k); }); calc(); guardarBorrador(); toast('TC actualizado'); } };
 }
 async function cargarTC(aplicar) {
   try {

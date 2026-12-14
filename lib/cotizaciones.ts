@@ -31,7 +31,8 @@ async function traer(url: string) {
   const r = await fetch(url, {
     headers: { "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36", "accept-language": "es-AR,es" },
     signal: AbortSignal.timeout(8000),
-    next: { revalidate: 900 },
+    // Sin caché: el blue cambia durante el día y se quiere el valor del momento
+    cache: "no-store",
   });
   if (!r.ok) throw new Error(String(r.status));
   return r.text();
