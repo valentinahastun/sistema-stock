@@ -318,7 +318,7 @@ const PRESETS = {
       L(3, 'Envío de documentos', 100000, 'ARS', 'op'),
       L(3, 'Gastos financieros', 0, 'USD', 'op'),
       L(3, 'Comisión broker', 2, 'USD', 'pct'),
-      L(3, 'Gastos locales marítima', 620, 'USD', 'op'),
+      L(3, 'Gastos locales marítima', 620, 'USD', 'unidad'),   // por contenedor
       L(3, 'Flete marítimo', '', 'USD', 'unidad', { flete: true }),
       L(3, 'Gastos BL marítima', 65, 'USD', 'op'),
       L(4, 'Cable', 0, 'USDb', 'pctv'),
@@ -788,6 +788,8 @@ function pedirConfirmacion(txt) { return new Promise(res => { $('#dlgT').textCon
 
 function cargarFormSim() {
   try { marcarPlantilla(); } catch (e) {}
+  // Los gastos locales de la naviera son por contenedor (antes la plantilla los tenía por operación)
+  if (!S.glPorUnidad) { (S.lineas || []).forEach(l => { if (/gastos locales/i.test(l.concepto) && l.base === 'op') l.base = 'unidad'; }); S.glPorUnidad = true; }
   S.fxBlue ??= S.fx; S.cobroBillete ??= 0; S.merc.afuera ??= 0;
   if (S.merc.proceso == null || S.merc.bolsasTN == null) { const p = partesNatural(S, T); S.merc.proceso ??= p[2][1]; S.merc.bolsasTN ??= Math.round(p[3][1] * 100) / 100; }
   delete S.merc.caidaTN; delete S.merc.descarteTN;
