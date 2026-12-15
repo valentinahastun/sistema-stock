@@ -178,7 +178,8 @@ function armarCompras(filas, c) {
     }
     partes.forEach((p, i) => items.push({
       clave: clave + '|' + (i + 1), fecha, productor: txt(f[c.productor]).trim(), producto,
-      planta: c.planta >= 0 ? txt(f[c.planta]).trim() : '',
+      // Planta: solo si tiene letras (un CUIT o un número cargado en esa columna no es una planta)
+      planta: c.planta >= 0 && /[a-z]/i.test(txt(f[c.planta])) ? txt(f[c.planta]).trim() : '',
       estado: txt(f[c.estado]).trim().toLowerCase(), tn: p.tn, cv: p.cv,
     }));
   });
