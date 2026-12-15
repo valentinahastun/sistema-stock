@@ -1094,7 +1094,8 @@ function textoPropio(body) {
 // Archivo que se llama solo con el número de BL o booking de la naviera
 // (MEDUWS173567.pdf, BUA0377068.pdf, COSU6472420940.pdf)
 // o booking + fecha y hora como lo baja COSCO (6472420940-20261113070005.PDF)
-const CODIGO_BL = /^([A-Z]{3,4}[A-Z0-9]*\d{5,}[A-Z0-9]*|\d{5,10}|\d{8,12}-\d{8,14})(\s*\(\d+\))?\.pdf$/i;
+// Admite una letra o sigla al final: "MEDUWS214957_C.PDF" (BL de MSC)
+const CODIGO_BL = /^([A-Z]{3,4}[A-Z0-9]*\d{5,}[A-Z0-9]*|\d{5,10}|\d{8,12}-\d{8,14})([_\s-]+[A-Z]{1,3})?(\s*\(\d+\))?\.pdf$/i;
 
 // Peso y calidad (ISB): "Quality & Weight", "Certificado de Peso", "Certificado de Calidad", "Quality report"
  // Reportes de Control Union (Argelia): uno por contenedor ("01-GLDU952623 4.docx.pdf",
