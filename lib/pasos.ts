@@ -92,7 +92,11 @@ export const esControlUnion = (o: { destino: string | null }) => RE_CONTROL_UNIO
 const quienPeso = (o: Operacion) => (esControlUnion(o) ? "Reportes Control Union" : "Peso y calidad (ISB)");
 const quienFumiga = (o: Operacion) => (esControlUnion(o) ? "Fumigación (Biofix)" : "Fumigación (ISB)");
 
-export const esCopyDocs = (o: Operacion) => /cop/i.test(o.payment_terms ?? "");
+// Copy docs, o condición mixta que se cobra antes de mandar los originales (anticipo + saldo
+// contra documentos, TT contra documentos por mail, cash against scanned documents).
+// Tiene que coincidir con op_es_copy_docs() en Supabase.
+export const RE_COPY_DOCS = /(\bcop|anticip|advance|\btt\b|e-?mail|correo|scann|cash against)/i;
+export const esCopyDocs = (o: Operacion) => RE_COPY_DOCS.test(o.payment_terms ?? "");
 
 // BL telex o impreso en destino: el BL se libera recién cuando paga el cliente.
 export const liberaAlCobrar = (o: Operacion) => /telex|destino/i.test(o.tipo_bl ?? "");

@@ -413,6 +413,8 @@ const TAREAS = [
   { paso: 'draft_aprobado', titulo: 'Consultar aprobación de drafts', icono: '📄' },
   { paso: 'originales', titulo: 'Reclamar originales', icono: '📦' },
   { paso: 'gmo', titulo: 'Reclamar GMO original', icono: '🧬' },
+  { paso: 'factura', titulo: 'Hacer facturas', icono: '🧾' },
+  { paso: 'envio_docs', titulo: 'Enviar documentos', icono: '📨' },
   { paso: 'proforma', titulo: 'Enviar proforma', icono: '🧾' },
   { paso: 'ddee_aprobada', titulo: 'Aprobar DDEE', icono: '✅' },
   { paso: 'etiqueta', titulo: 'Aprobar etiquetas', icono: '🏷️' },
@@ -443,6 +445,7 @@ function armarMailDiario(alertas, agenda, app, ahora) {
   const op = a => 'CV ' + esc(a.cv) + (a.lote ? ' ' + esc(a.lote) : '');
   const corto = a => {
     if (a.paso === 'retiro') return 'contenedores retirados sin Apto';
+    if (/^(Cobrado el|Plazo de cobro)/.test(a.mensaje)) return a.mensaje;
     const i = a.mensaje.indexOf(': ');
     return i > 0 && i < 40 ? a.mensaje.slice(i + 2) : a.mensaje;
   };

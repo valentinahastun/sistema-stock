@@ -28,6 +28,7 @@ const GRUPOS: { paso: string; titulo: string; icono: string }[] = [
   { paso: "factura", titulo: "Facturas por hacer", icono: "🧾" },
   { paso: "gmo", titulo: "GMO pendiente", icono: "🧬" },
   { paso: "flete", titulo: "Pago de flete", icono: "🚢" },
+  { paso: "envio_docs", titulo: "Documentos por enviar", icono: "📨" },
   { paso: "cobranza", titulo: "Cobranzas", icono: "💰" },
 ];
 
@@ -43,6 +44,8 @@ const DIAS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 function corto(m: string) {
   // "Plazo de cobro: 30 dias de la descarga..." se deja entero: el plazo es el dato
   if (m.startsWith("Plazo de cobro")) return m;
+  // "Cobrado el 12/12: enviar los documentos originales": la fecha del cobro es el dato
+  if (m.startsWith("Cobrado el")) return m;
   const i = m.indexOf(": ");
   return i > 0 && i < 40 ? m.slice(i + 2) : m;
 }
