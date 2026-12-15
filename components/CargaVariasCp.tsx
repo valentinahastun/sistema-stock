@@ -195,13 +195,16 @@ export default function CargaVariasCp({
         const k = `${f.planta_id}-${f.producto_id}`;
         const antes = queda.get(k) ?? 0;
         const kg = Math.round((Number(f.cantidad) - antes) * 1000);
-        if (kg > 0) out.set(f.key, kg);
+        // -1: no queda nada de ese producto en esa planta (seguramente es otra planta o producto)
+        if (kg > 0) out.set(f.key, antes > 0 ? kg : -1);
         queda.set(k, Math.max(0, antes - Number(f.cantidad)));
       });
     return out;
   }, [filas, stock, tipo]);
 
-  const lista = (f: Fila) => faltan(f).length === 0 && !f.repetida && (excesos.get(f.key) ?? 0) <= 200;
+  // Si la CP supera el stock es diferencia de balanza: se carga igual y deja el stock en 0.
+  // Solo se frena si no hay nada de ese producto en esa planta.
+  const lista = (f: Fila) => faltan(f).length === 0 && !f.repetida && excesos.get(f.key) !== -1;
   const aGuardar = filas.filter((f) => f.incluir && !f.resultado?.ok && lista(f));
 
   function cambiar(key: string, campos: Partial<Fila>) {
@@ -436,13 +439,15 @@ export default function CargaVariasCp({
                           <span className="text-amber-700">⚠ {f.repetida} (no se carga)</span>
                         ) : fal.length ? (
                           <span className="text-amber-700">⚠ Falta: {fal.join(", ")}</span>
-                        ) : exceso > 200 ? (
-                          <span className="text-red-600">✗ Supera el stock por {exceso.toLocaleString("es-AR")} kg</span>
+                        ) : exceso === -1 ? (
+                          <span className="text-red-600">✗ No hay stock de ese producto en esa planta</span>
                         ) : (
                           <span className="text-green-700">✓ Lista</span>
                         )}
-                        {!f.resultado && exceso > 0 && exceso <= 200 && (
-                          <div className="text-amber-700">{exceso} kg de diferencia de balanza: deja el stock en 0</div>
+                        {!f.resultado && exceso > 0 && (
+                          <div className="text-amber-700">
+                            {exceso.toLocaleString("es-AR")} kg más que el stock (diferencia de balanza): deja el stock en 0
+                          </div>
                         )}
                         {!f.resultado && f.datos.pesoNetoDescargaKg && tipo === "egreso" && (
                           <div className="text-emerald-700">CPE confirmada: guarda también el arribo</div>

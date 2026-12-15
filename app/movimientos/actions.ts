@@ -245,18 +245,12 @@ export async function crearEgreso(formData: FormData): Promise<Resultado> {
       .maybeSingle();
 
     const disponible = Number(stockFila?.stock_disponible_tn ?? 0);
-    // Diferencia de balanza: si la CP supera el stock por hasta 200 kg, se
-    // carga igual descontando todo el stock (queda en 0) y se anota lo que
-    // dice la CP. Si lo supera por más, no se deja cargar.
+    // Nunca se carga más de lo que hay: si la CP supera el stock es diferencia de
+    // balanza. Se carga igual descontando todo el stock (queda en 0) y se anota
+    // lo que dice la CP. Solo se frena si no hay nada de ese producto en esa planta.
     let cantidadFinal = cantidad;
     let obsFinal = observaciones;
     const excesoKg = Math.round((cantidad - disponible) * 1000);
-    if (excesoKg > 200) {
-      return {
-        ok: false,
-        error: `No hay suficiente stock en esa planta/producto: hay ${disponible.toFixed(3)} tn y la CP supera el stock por ${excesoKg} kg (se aceptan hasta 200 kg de diferencia de balanza).`,
-      };
-    }
     // Para menos: si sin CV la salida deja hasta 200 kg en la planta, sale todo
     const restoKg = Math.round((disponible - cantidad) * 1000);
     if (!cv && restoKg > 0 && restoKg <= 200) {
