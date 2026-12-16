@@ -71,6 +71,7 @@ export default function CargaVariasCp({
 
   const cvNorm = normalizarCv(cv);
   const sinDescarte = productos.filter((p) => !/^descarte/i.test(p.nombre.trim()));
+  const soloDescarte = productos.filter((p) => /^descarte/i.test(p.nombre.trim()));
 
   function armarFila(archivo: string, d: DatosCp, t: TipoLote): Fila {
     const avisos: string[] = [];
@@ -408,6 +409,10 @@ export default function CargaVariasCp({
                         <select className="input text-xs py-1" value={f.producto_id} disabled={guardada} onChange={(e) => cambiar(f.key, { producto_id: e.target.value })}>
                           <option value="">Elegir…</option>
                           {opciones(sinDescarte)}
+                          {/* La CP no dice si es descarte: en las salidas se elige a mano */}
+                          {tipo === "egreso" && soloDescarte.length > 0 && (
+                            <optgroup label="Descarte">{opciones(soloDescarte)}</optgroup>
+                          )}
                         </select>
                       </td>
                       <td className="p-1.5">
