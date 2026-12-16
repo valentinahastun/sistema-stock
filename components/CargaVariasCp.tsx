@@ -323,11 +323,23 @@ export default function CargaVariasCp({
         )}
         {tipo === "egreso" && (
           <label className="space-y-1">
-            <span className="text-xs text-gray-500">Bolsas de 25 kg (para todas)</span>
-            <select className="input" value={tipo25} onChange={(e) => setTipo25(e.target.value as "lisa" | "argreen")}>
-              <option value="lisa">Lisas</option>
-              <option value="argreen">Con marca Argreen</option>
-            </select>
+            {filas.length > 0 && !filas.some((f) => f.b25) ? (
+              <>
+                {/* Sin bolsas de 25: el tipo (lisa / Argreen) no aplica */}
+                <span className="text-xs text-gray-500">Bolsas</span>
+                <span className="input block bg-gray-50 text-gray-700">
+                  {filas.some((f) => f.bb) ? "Big bags (leídos de la CP)" : filas.some((f) => f.b50) ? "Bolsas de 50 kg" : "Sin bolsas en la CP"}
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="text-xs text-gray-500">Bolsas de 25 kg (para todas)</span>
+                <select className="input" value={tipo25} onChange={(e) => setTipo25(e.target.value as "lisa" | "argreen")}>
+                  <option value="lisa">Lisas</option>
+                  <option value="argreen">Con marca Argreen</option>
+                </select>
+              </>
+            )}
             <span className="flex items-center gap-1.5 text-xs text-gray-600 pt-1">
               <input type="checkbox" checked={bolsasProductor} onChange={(e) => setBolsasProductor(e.target.checked)} />
               Las puso el productor (no descuentan)
