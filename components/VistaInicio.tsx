@@ -6,7 +6,7 @@ export type Evento = {
   tipo: "carga" | "consolidado" | "corte";
   op: Operacion;
   // Control de carga (las cargas en planta): en curso / terminada, o que no comenzó a la hora
-  control?: { estado: "en_curso" | "terminada"; camiones: number; tn: number } | null;
+  control?: { estado: "en_curso" | "para_revisar" | "terminada"; camiones: number; tn: number } | null;
   noComenzo?: boolean;
 };
 
@@ -162,6 +162,8 @@ export default function VistaInicio({ alertas, eventos, hoy }: { alertas: Alerta
                     const c = e.control;
                     const clase = e.noComenzo
                       ? "bg-red-50 text-red-800 ring-1 ring-red-200"
+                      : c?.estado === "para_revisar"
+                      ? "bg-amber-100 text-amber-900 ring-1 ring-amber-300"
                       : c?.estado === "en_curso"
                       ? "bg-emerald-100 text-emerald-900 ring-1 ring-emerald-300"
                       : c?.estado === "terminada"
@@ -169,6 +171,8 @@ export default function VistaInicio({ alertas, eventos, hoy }: { alertas: Alerta
                       : EVENTO[e.tipo].clase;
                     const detalle = e.noComenzo
                       ? "⚠️ No comenzó"
+                      : c?.estado === "para_revisar"
+                      ? `🟡 Para revisar · ${c.camiones} cam.`
                       : c?.estado === "en_curso"
                       ? `🟢 En curso · ${c.camiones} cam. · ${c.tn.toLocaleString("es-AR", { maximumFractionDigits: 1 })}${e.op.tn ? ` de ${Number(e.op.tn).toLocaleString("es-AR", { maximumFractionDigits: 1 })}` : ""} tn`
                       : c?.estado === "terminada"

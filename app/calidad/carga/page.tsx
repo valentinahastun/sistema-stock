@@ -11,9 +11,10 @@ export const dynamic = "force-dynamic";
 // planta de las operaciones) y las cargas en curso.
 export default async function ControlCargaPage() {
   const perfil = await getPerfilActual();
-  if (!perfil || (perfil.rol !== "admin" && perfil.rol !== "calidad")) {
+  if (!perfil || (perfil.rol !== "admin" && perfil.rol !== "calidad" && perfil.rol !== "carga")) {
     return <p className="text-gray-600">Tu usuario no tiene permiso para el control de carga.</p>;
   }
+  const externo = perfil.rol === "carga";
   const sb = createClient();
   const hoy = new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
 
@@ -21,8 +22,8 @@ export default async function ControlCargaPage() {
     sb.rpc("cargas_programadas"),
     sb
       .from("cargas")
-      .select("id, cv, op_clave, planta_id, tn_objetivo, comenzada_at, carga_camiones(bolsas, kg_bolsa)")
-      .eq("estado", "en_curso")
+      .select("id, cv, op_clave, estado, planta_id, tn_objetivo, comenzada_at, carga_camiones(bolsas, kg_bolsa)")
+      .in("estado", ["en_curso", "para_revisar"])
       .order("comenzada_at", { ascending: false }),
     sb.from("plantas").select("id, nombre"),
   ]);
@@ -40,6 +41,7 @@ export default async function ControlCargaPage() {
     id: c.id,
     cv: c.cv,
     op_clave: c.op_clave,
+    paraRevisar: c.estado === "para_revisar",
     planta: c.planta_id ? nombrePlanta.get(c.planta_id) ?? null : null,
     tn_objetivo: c.tn_objetivo,
     comenzada_at: c.comenzada_at,
@@ -58,13 +60,21 @@ export default async function ControlCargaPage() {
 
   return (
     <div className="max-w-2xl">
-      <Link href="/calidad" className="text-sm text-gray-500 hover:text-brand-navy">
-        ← Calidad
-      </Link>
+      {!externo && (
+        <Link href="/calidad" className="text-sm text-gray-500 hover:text-brand-navy">
+          ← Calidad
+        </Link>
+      )}
       <h1 className="text-xl font-semibold mt-2 mb-1 text-brand-navy">Control de carga</h1>
       <p className="text-sm text-gray-500 mb-4">
         Tocá <b>Comenzar carga</b> cuando arranca la carga de un CV. Después: calidad general y, por cada camión, foto vacío,
         plástico, calada y foto cargado.
+        {externo ? (
+          <>
+            {" "}
+            Al final tocá <b>Avisar que terminé</b>.
+          </>
+        ) : null}
       </p>
       <ListaCargas programadas={programadas} enCurso={curso} hoy={hoy} stockPorCv={stockPorCv} />
     </div>

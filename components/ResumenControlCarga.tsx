@@ -21,7 +21,7 @@ export default async function ResumenControlCarga({ clave }: { clave: string }) 
         return (
           <div key={c.id} className="mb-3 last:mb-0">
             <p className="text-xs text-slate-600">
-              {c.estado === "en_curso" ? "🟢 En curso" : "✅ Terminada"} · comenzó {horaAR(c.comenzada_at)}
+              {c.estado === "en_curso" ? "🟢 En curso" : c.estado === "para_revisar" ? "🟡 Para revisar" : "✅ Terminada"} · comenzó {horaAR(c.comenzada_at)}
               {c.terminada_at ? ` · terminó ${horaAR(c.terminada_at)}` : ""} · {cam.length} {cam.length === 1 ? "camión" : "camiones"} ·{" "}
               {fmtTn(tn)}
               {c.tn_objetivo ? ` de ${fmtTn(Number(c.tn_objetivo))}` : ""} tn · calidad general {c.calidad_id ? "✅" : "falta"} · muestra testigo{" "}

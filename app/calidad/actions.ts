@@ -63,8 +63,15 @@ function leerCoccion(formData: FormData):
 export async function guardarCalidad(formData: FormData): Promise<Resultado> {
   try {
     const perfil = await getPerfilActual();
-    if (!perfil || (perfil.rol !== "admin" && perfil.rol !== "calidad")) {
+    if (!perfil || (perfil.rol !== "admin" && perfil.rol !== "calidad" && perfil.rol !== "carga")) {
       throw new Error("No tenés permiso para cargar calidad.");
+    }
+    // El rol carga (externos) solo carga la calidad de una carga de camiones (general o calada)
+    if (
+      perfil.rol === "carga" &&
+      (!(strOrNull(formData.get("carga_id")) || strOrNull(formData.get("carga_camion_id"))) || strOrNull(formData.get("lote_id")))
+    ) {
+      throw new Error("Tu usuario solo puede cargar la calidad de la carga de camiones.");
     }
 
     const supabase = createClient();

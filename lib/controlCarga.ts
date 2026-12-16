@@ -13,7 +13,7 @@ export type Programada = {
   tipo_bolsas: string | null;
   camiones_hecho: boolean;
   carga_id: string | null;
-  estado: "en_curso" | "terminada" | null;
+  estado: "en_curso" | "para_revisar" | "terminada" | null;
   comenzada_at: string | null;
   terminada_at: string | null;
 };
@@ -26,7 +26,7 @@ export type Carga = {
   producto_id: string | null;
   productor_id: string | null;
   tn_objetivo: number | null;
-  estado: "en_curso" | "terminada";
+  estado: "en_curso" | "para_revisar" | "terminada";
   comenzada_at: string;
   comenzada_por: string | null;
   terminada_at: string | null;

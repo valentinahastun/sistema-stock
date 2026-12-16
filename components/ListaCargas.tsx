@@ -10,6 +10,7 @@ export type CargaEnCurso = {
   id: string;
   cv: string;
   op_clave: string | null;
+  paraRevisar?: boolean;
   planta: string | null;
   tn_objetivo: number | null;
   comenzada_at: string;
@@ -46,7 +47,7 @@ export default function ListaCargas({
     });
   }
 
-  const pendientes = programadas.filter((p) => p.estado !== "en_curso" && !(p.estado === "terminada"));
+  const pendientes = programadas.filter((p) => p.estado !== "en_curso" && p.estado !== "para_revisar" && p.estado !== "terminada");
   const deHoy = pendientes.filter((p) => p.fecha_carga_planta === hoy && !p.camiones_hecho);
   const proximas = pendientes.filter((p) => p.fecha_carga_planta > hoy && !p.camiones_hecho);
   const atrasadas = pendientes.filter((p) => p.fecha_carga_planta < hoy && !p.camiones_hecho);
@@ -61,7 +62,7 @@ export default function ListaCargas({
             {[p.producto, p.tn ? `${fmtTn(Number(p.tn))} tn` : null, p.lugar_carga].filter(Boolean).join(" · ")}
           </div>
           <div className="text-xs text-slate-500">
-            {p.cliente ?? ""} · carga {fechaCorta(p.fecha_carga_planta)}
+            {[p.cliente, `carga ${fechaCorta(p.fecha_carga_planta)}`].filter(Boolean).join(" · ")}
           </div>
           {(stockPorCv[cvDeProgramada(p)] ?? []).length > 0 ? (
             <ul className="mt-1 space-y-0.5 text-xs text-slate-700">
@@ -100,10 +101,16 @@ export default function ListaCargas({
           <ul className="space-y-2">
             {enCurso.map((c) => (
               <li key={c.id}>
-                <Link href={`/calidad/carga/${c.id}`} className="block rounded-xl border border-sky-300 bg-sky-50 p-3">
+                <Link
+                  href={`/calidad/carga/${c.id}`}
+                  className={"block rounded-xl border p-3 " + (c.paraRevisar ? "border-amber-300 bg-amber-50" : "border-sky-300 bg-sky-50")}
+                >
                   <div className="flex items-center justify-between gap-3">
                     <div>
-                      <div className="font-semibold text-brand-navy">🟢 {c.cv}</div>
+                      <div className="font-semibold text-brand-navy">
+                        {c.paraRevisar ? "🟡" : "🟢"} {c.cv}
+                        {c.paraRevisar && <span className="ml-2 text-xs font-normal text-amber-800">terminó en planta · para revisar</span>}
+                      </div>
                       <div className="text-sm text-slate-600">
                         {c.camiones} {c.camiones === 1 ? "camión" : "camiones"} · {fmtTn(c.tn)}
                         {c.tn_objetivo ? ` de ${fmtTn(Number(c.tn_objetivo))}` : ""} tn{c.planta ? ` · ${c.planta}` : ""}

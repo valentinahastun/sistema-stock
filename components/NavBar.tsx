@@ -10,6 +10,10 @@ export default async function NavBar() {
   const admin = a.perfil?.rol === "admin";
 
   const grupos: Grupo[] = [];
+  // Externos (rol carga): un solo menú, el Control de carga
+  if (a.soloCarga) {
+    grupos.push({ nombre: "Control de carga", base: "/calidad/carga", items: [{ href: "/calidad/carga", texto: "Control de carga" }] });
+  }
   if (a.operaciones) {
     grupos.push({
       nombre: "Operaciones",

@@ -14,10 +14,27 @@ export type Origen = {
 
 const sinTildes = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().trim();
 
+// Por la función carga_origenes (SQL 0043): la pueden usar calidad y el rol carga, que no leen
+// lotes. Si la base todavía no la tiene, null y se sigue como antes.
+async function porFuncion(cvs: string[] | null, productos: string[] | null): Promise<(Origen & { cv: string | null })[] | null> {
+  const { data, error } = await createClient().rpc("carga_origenes", { p_cvs: cvs ?? [], p_productos: productos });
+  if (error) return null;
+  return (data ?? []).map((o: any) => ({ ...o, tn: Number(o.tn) }));
+}
+
 export async function origenesPorCv(cvs: string[]): Promise<Map<string, Origen[]>> {
   const res = new Map<string, Origen[]>();
   const lista = Array.from(new Set(cvs.filter(Boolean)));
   if (!lista.length) return res;
+  const rpc = await porFuncion(lista, null);
+  if (rpc) {
+    rpc.forEach(({ cv, ...o }) => {
+      if (!cv) return;
+      res.set(cv, [...(res.get(cv) ?? []), o]);
+    });
+    res.forEach((arr) => arr.sort((a, b) => b.tn - a.tn));
+    return res;
+  }
   const sb = createClient();
   const { data: lotes } = await sb
     .from("lotes")
@@ -88,6 +105,8 @@ export function productosParecidos(opProducto: string | null | undefined, produc
 // Si el CV no tiene stock asignado: el stock libre (sin CV) de ese producto, por planta y productor
 export async function stockLibreDeProducto(productoIds: string[]): Promise<Origen[]> {
   if (!productoIds.length) return [];
+  const rpc = await porFuncion(null, productoIds);
+  if (rpc) return rpc.filter((o) => !o.cv).map(({ cv: _cv, ...o }) => o).sort((a, b) => b.tn - a.tn);
   const sb = createClient();
   const { data: lotes } = await sb
     .from("lotes")

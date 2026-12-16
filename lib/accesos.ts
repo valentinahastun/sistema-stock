@@ -11,6 +11,8 @@ export type Accesos = {
   operaciones: Usuario | null; // operaciones comex
   stock: boolean;
   calidad: boolean;
+  controlCarga: boolean; // admin, calidad y el rol carga (externos: solo esto)
+  soloCarga: boolean; // rol carga: no ve nada más
   simulador: "editor" | "usuario" | null; // simulador de costos
 };
 
@@ -29,15 +31,19 @@ export const getAccesos = cache(async (): Promise<Accesos | null> => {
     // Si la base todavía no tiene el simulador, no rompe nada
     Promise.resolve(createClient().rpc("sim_init")).then((r) => r.data as { rol?: string | null } | null, () => null),
   ]);
-  const operaciones = usuario?.acceso ?? null;
+  const soloCarga = perfil?.rol === "carga";
+  // El rol carga (externos) no ve nada más que el Control de carga
+  const operaciones = soloCarga ? null : usuario?.acceso ?? null;
 
   return {
     email,
     nombre: perfil?.nombre ?? (operaciones?.responsable ? NOMBRES[operaciones.responsable] : null) ?? email.split("@")[0],
     perfil,
     operaciones,
-    stock: !!perfil && perfil.rol !== "calidad",
-    calidad: !!perfil,
-    simulador: sim?.rol === "editor" || sim?.rol === "usuario" ? sim.rol : null,
+    stock: !!perfil && perfil.rol !== "calidad" && perfil.rol !== "carga",
+    calidad: !!perfil && perfil.rol !== "carga",
+    controlCarga: !!perfil && ["admin", "calidad", "carga"].includes(perfil.rol),
+    soloCarga,
+    simulador: soloCarga ? null : sim?.rol === "editor" || sim?.rol === "usuario" ? sim.rol : null,
   };
 });

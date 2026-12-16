@@ -7,6 +7,7 @@ import type { Origen } from "@/lib/origenCarga";
 import { subirArchivo } from "@/lib/subirArchivo";
 import {
   agregarCamion,
+  avisarTermine,
   borrarCamion,
   borrarCarga,
   guardarCamion,
@@ -35,15 +36,18 @@ type Props = {
   origenes: Origen[];
   origenesLibres?: boolean;
   esAdmin?: boolean;
+  externo?: boolean; // rol carga: avisa que terminó, no termina ni reabre
 };
 
-export default function CargaDetalle({ carga, camiones, plantas, productos, productores, comenzadaPor, op, origenes, origenesLibres, esAdmin }: Props) {
+export default function CargaDetalle({ carga, camiones, plantas, productos, productores, comenzadaPor, op, origenes, origenesLibres, esAdmin, externo }: Props) {
   const router = useRouter();
   const [pend, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [abierto, setAbierto] = useState<string | null>(() => camiones.find((c) => faltantesCamion(c).length)?.id ?? null);
   const [nuevo, setNuevo] = useState(false);
-  const enCurso = carga.estado === "en_curso";
+  // Abierta (se puede cargar y corregir): en curso o para revisar
+  const enCurso = carga.estado !== "terminada";
+  const paraRevisar = carga.estado === "para_revisar";
   const nombre = (l: OpcionCatalogo[], id: string | null) => l.find((x) => x.id === id)?.nombre ?? null;
 
   const tn = camiones.reduce((a, c) => a + tnCamion(c), 0);
@@ -73,6 +77,18 @@ export default function CargaDetalle({ carga, camiones, plantas, productos, prod
     correr(() => terminarCarga(carga.id));
   }
 
+  function avisar() {
+    const faltas: string[] = [];
+    if (!carga.calidad_id) faltas.push("falta la calidad general");
+    if (!camiones.length) faltas.push("no hay camiones cargados");
+    incompletos.forEach((c) => faltas.push(`al camión ${c.patente} le falta: ${faltantesCamion(c).join(", ")}`));
+    const txt = faltas.length
+      ? `Ojo:\n- ${faltas.join("\n- ")}\n\n¿Avisar que terminaste igual?`
+      : `¿Avisar que terminó la carga del ${carga.cv}? (${camiones.length} camiones, ${fmtTn(tn)} tn)`;
+    if (!window.confirm(txt)) return;
+    correr(() => avisarTermine(carga.id));
+  }
+
   const inicialCalidad = {
     numero_contrato: carga.cv,
     planta_id: carga.planta_id ?? "",
@@ -83,11 +99,13 @@ export default function CargaDetalle({ carga, camiones, plantas, productos, prod
   return (
     <div className="mt-2 space-y-5">
       {/* Encabezado */}
-      <div className={"rounded-2xl p-4 text-white " + (enCurso ? "bg-brand-navy" : "bg-slate-600")}>
-        <div className="text-xs opacity-80">{enCurso ? "🟢 Carga en curso" : "✅ Carga terminada"}</div>
+      <div className={"rounded-2xl p-4 text-white " + (paraRevisar ? "bg-amber-600" : enCurso ? "bg-brand-navy" : "bg-slate-600")}>
+        <div className="text-xs opacity-80">
+          {paraRevisar ? "🟡 Terminó en planta · para revisar" : enCurso ? "🟢 Carga en curso" : "✅ Carga terminada"}
+        </div>
         <h1 className="text-2xl font-semibold">{carga.cv}</h1>
         <div className="text-sm opacity-90">
-          {[op?.producto ?? nombre(productos, carga.producto_id), nombre(plantas, carga.planta_id), op?.cliente].filter(Boolean).join(" · ")}
+          {[op?.producto ?? nombre(productos, carga.producto_id), nombre(plantas, carga.planta_id), externo ? null : op?.cliente].filter(Boolean).join(" · ")}
         </div>
         <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm">
           <span>
@@ -231,15 +249,37 @@ export default function CargaDetalle({ carga, camiones, plantas, productos, prod
 
       {/* 3. Terminar */}
       <section className="border-t border-slate-200 pt-4">
-        {enCurso ? (
-          <button
-            type="button"
-            disabled={pend}
-            onClick={terminar}
-            className="w-full rounded-xl bg-brand-navy px-4 py-4 text-base font-semibold text-white disabled:opacity-50"
-          >
-            ✔ Terminar carga
-          </button>
+        {externo ? (
+          paraRevisar ? (
+            <p className="rounded-xl bg-amber-50 px-3 py-3 text-sm text-amber-900">
+              Avisaste que terminó la carga. Argreen la revisa y la cierra. Si te faltó algo, todavía lo podés corregir.
+            </p>
+          ) : enCurso ? (
+            <button
+              type="button"
+              disabled={pend}
+              onClick={avisar}
+              className="w-full rounded-xl bg-brand-navy px-4 py-4 text-base font-semibold text-white disabled:opacity-50"
+            >
+              ✔ Avisar que terminé
+            </button>
+          ) : null
+        ) : enCurso ? (
+          <>
+            {paraRevisar && (
+              <p className="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                La persona en planta avisó que terminó. Revisala y terminala: ahí se tilda «Camiones cargados» en la operación.
+              </p>
+            )}
+            <button
+              type="button"
+              disabled={pend}
+              onClick={terminar}
+              className="w-full rounded-xl bg-brand-navy px-4 py-4 text-base font-semibold text-white disabled:opacity-50"
+            >
+              ✔ Terminar carga
+            </button>
+          </>
         ) : (
           <button
             type="button"
@@ -250,7 +290,7 @@ export default function CargaDetalle({ carga, camiones, plantas, productos, prod
             Volver a abrir la carga
           </button>
         )}
-        {esAdmin && (
+        {esAdmin && !externo && (
           <button
             type="button"
             disabled={pend}

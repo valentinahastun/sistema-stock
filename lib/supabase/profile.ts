@@ -5,7 +5,7 @@ import { usuarioActual } from "@/lib/supabase/sesion";
 export type Perfil = {
   id: string;
   nombre: string | null;
-  rol: "admin" | "consulta" | "calidad";
+  rol: "admin" | "consulta" | "calidad" | "carga";
 };
 
 // Trae el usuario logueado junto con su rol (admin / consulta).

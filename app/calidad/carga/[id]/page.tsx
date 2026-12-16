@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export default async function CargaPage({ params }: { params: { id: string } }) {
   const perfil = await getPerfilActual();
-  if (!perfil || (perfil.rol !== "admin" && perfil.rol !== "calidad")) {
+  if (!perfil || (perfil.rol !== "admin" && perfil.rol !== "calidad" && perfil.rol !== "carga")) {
     return <p className="text-gray-600">Tu usuario no tiene permiso para el control de carga.</p>;
   }
   const sb = createClient();
@@ -55,6 +55,7 @@ export default async function CargaPage({ params }: { params: { id: string } }) 
         origenes={origenes}
         origenesLibres={libre}
         esAdmin={perfil.rol === "admin"}
+        externo={perfil.rol === "carga"}
       />
     </div>
   );

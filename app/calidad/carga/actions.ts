@@ -11,7 +11,14 @@ type Resultado<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
 async function habilitado() {
   const p = await getPerfilActual();
-  if (!p || (p.rol !== "admin" && p.rol !== "calidad")) throw new Error("Tu usuario no puede cargar el control de carga.");
+  if (!p || (p.rol !== "admin" && p.rol !== "calidad" && p.rol !== "carga")) throw new Error("Tu usuario no puede cargar el control de carga.");
+  return p;
+}
+
+// Terminar, volver a abrir: solo la gente de Argreen (el rol carga avisa que terminó)
+async function deArgreen() {
+  const p = await habilitado();
+  if (p.rol === "carga") throw new Error("La carga la cierra alguien de Argreen. Tocá «Avisar que terminé».");
   return p;
 }
 
@@ -38,7 +45,7 @@ export async function comenzarCarga(datos: {
     if (!cv) return { ok: false, error: "Poné el CV." };
     const sb = createClient();
 
-    const { data: ya } = await sb.from("cargas").select("id").eq("cv", cv).eq("estado", "en_curso").maybeSingle();
+    const { data: ya } = await sb.from("cargas").select("id").eq("cv", cv).in("estado", ["en_curso", "para_revisar"]).maybeSingle();
     if (ya) return { ok: true, id: ya.id };
 
     const [origenes, { data: plantas }, { data: productos }] = await Promise.all([
@@ -114,7 +121,7 @@ export async function agregarCamion(
     if (!datos.foto_vacio) return { ok: false, error: "Falta la foto del camión vacío." };
     const sb = createClient();
     const { data: c } = await sb.from("cargas").select("estado").eq("id", cargaId).single();
-    if (c?.estado !== "en_curso") return { ok: false, error: "Esta carga ya está terminada." };
+    if (!c || c.estado === "terminada") return { ok: false, error: "Esta carga ya está terminada." };
     const { data, error } = await sb
       .from("carga_camiones")
       .insert({ carga_id: cargaId, patente, foto_vacio: datos.foto_vacio, plastico: datos.plastico })
@@ -168,9 +175,28 @@ export async function borrarCamion(cargaId: string, camionId: string): Promise<R
   }
 }
 
-export async function terminarCarga(id: string): Promise<Resultado> {
+// Rol carga: avisa que terminó. Queda "para revisar" hasta que alguien de Argreen la termina.
+export async function avisarTermine(id: string): Promise<Resultado> {
   try {
     await habilitado();
+    const { data, error } = await createClient()
+      .from("cargas")
+      .update({ estado: "para_revisar" })
+      .eq("id", id)
+      .eq("estado", "en_curso")
+      .select("id");
+    if (error) return { ok: false, error: error.message };
+    if (!data?.length) return { ok: false, error: "Esta carga ya no está en curso." };
+    refrescar(id);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function terminarCarga(id: string): Promise<Resultado> {
+  try {
+    await deArgreen();
     const { error } = await createClient().rpc("carga_terminar", { p_id: id });
     if (error) return { ok: false, error: error.message };
     refrescar(id);
@@ -206,7 +232,7 @@ export async function borrarCarga(id: string): Promise<Resultado> {
 // Por si se terminó sin querer: vuelve a "en curso" (no destilda el paso de la operación)
 export async function reabrirCarga(id: string): Promise<Resultado> {
   try {
-    await habilitado();
+    await deArgreen();
     const { error } = await createClient().from("cargas").update({ estado: "en_curso", terminada_at: null, terminada_por: null }).eq("id", id);
     if (error) return { ok: false, error: error.message };
     refrescar(id);
