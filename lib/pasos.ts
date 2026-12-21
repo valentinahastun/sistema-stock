@@ -198,6 +198,7 @@ export function pasos(o: Operacion): Paso[] {
     { codigo: "draft_enviado", nombre: "Drafts enviados al cliente" },
     { codigo: "draft_aprobado", nombre: "Drafts aprobados por el cliente", ayuda: "Alerta a los 2 días sin respuesta" },
     { codigo: "originales", nombre: "Originales completos", ayuda: "Se guardan en Docus Definitivos" },
+    { codigo: "scan_enviado", nombre: "Scan de originales enviado al cliente", ayuda: "Mail con el adjunto \"scan cv 26-...\"" },
     { codigo: "flete", nombre: "Pago de flete" },
   );
   const liberacion = { codigo: "liberacion_bl", nombre: "Liberación del BL" };
@@ -216,8 +217,24 @@ export function pasos(o: Operacion): Paso[] {
 // (o por el scan de originales) o si están todos los documentos de la lista.
 export function estaHecho(o: Operacion, codigo: string, hechos: Map<string, Hito>) {
   if (hechos.has(codigo)) return true;
+  if (codigo === "scan_enviado") return scanEnviado(o, hechos);
   const lista = listaDe(o, codigo, hechos);
   return lista ? lista.every((d) => hechos.has(d.codigo)) : false;
+}
+
+// Scan de originales al cliente: el mail "scan cv 26-..." lo registra el robot como "originales"
+// con fuente mail. Con originales completos antes de que existiera este paso (21/12/2026), se da
+// por hecho para no reabrir operaciones viejas.
+const INICIO_SCAN = "2026-12-21";
+function scanEnviado(o: Operacion, hechos: Map<string, Hito>) {
+  const orig = hechos.get("originales");
+  if (orig?.fuente === "mail") return true;
+  if (!estaHecho(o, "originales", hechos)) return false;
+  const fechas = orig?.fecha
+    ? [orig.fecha]
+    : Array.from(hechos.values()).filter((h) => h.paso.startsWith("doc_") && h.fecha).map((h) => h.fecha as string);
+  const fOrig = fechas.sort().pop();
+  return !!fOrig && fOrig.slice(0, 10) < INICIO_SCAN;
 }
 
 // El paso en el que está la operación: el primero sin hacer después del último hecho.
@@ -240,7 +257,7 @@ export const ETAPAS: Etapa[] = [
   { codigo: "reserva", nombre: "Reserva del booking", icono: "📅", pasos: ["booking"] },
   { codigo: "carga", nombre: "Carga", icono: "🚛", pasos: ["proforma", "pe", "camiones", "retiro", "consolidado", "ddee_recibida", "ddee_enviada", "ddee_aprobada"] },
   { codigo: "documentos", nombre: "Drafts", icono: "📄", pasos: ["drafts", "draft_enviado", "draft_aprobado"] },
-  { codigo: "originales", nombre: "Originales, flete y BL", icono: "🚢", pasos: ["originales", "flete", "liberacion_bl", "cruce", "descarga"] },
+  { codigo: "originales", nombre: "Originales, flete y BL", icono: "🚢", pasos: ["originales", "scan_enviado", "flete", "liberacion_bl", "cruce", "descarga"] },
   { codigo: "cobro", nombre: "Envío y cobro", icono: "💰", pasos: ["envio_docs", "cobranza"] },
 ];
 
@@ -263,6 +280,7 @@ export const EN_CURSO: Record<string, string> = {
   draft_enviado: "Falta mandar los drafts al cliente",
   draft_aprobado: "Esperando que el cliente apruebe los drafts",
   originales: "Faltan documentos originales",
+  scan_enviado: "Falta mandarle el scan de originales al cliente",
   flete: "Falta pagar el flete",
   liberacion_bl: "Falta que liberen el BL",
   cruce: "Esperando que el camión cruce la frontera",
