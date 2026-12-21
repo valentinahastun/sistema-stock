@@ -414,6 +414,7 @@ const TAREAS = [
   { paso: 'draft_aprobado', titulo: 'Consultar aprobación de drafts', icono: '📄' },
   { paso: 'originales', titulo: 'Reclamar originales', icono: '📦' },
   { paso: 'gmo', titulo: 'Reclamar GMO original', icono: '🧬' },
+  { paso: 'scan_enviado', titulo: 'Mandar scan de originales al cliente', icono: '🖨️' },
   { paso: 'factura', titulo: 'Hacer facturas', icono: '🧾' },
   { paso: 'envio_docs', titulo: 'Enviar documentos', icono: '📨' },
   { paso: 'proforma', titulo: 'Enviar proforma', icono: '🧾' },
