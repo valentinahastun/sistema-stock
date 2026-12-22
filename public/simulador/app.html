@@ -120,7 +120,7 @@ input:disabled,select:disabled{opacity:.75;cursor:not-allowed}
   <label id="lblPres" hidden>Presentación<select data-k="presentacion"><option value="bb">Big bag</option><option value="p25kg">Bolsa 25 kg</option><option value="p1kg">Paquete 1 kg</option></select></label>
   <label>TN a exportar<input type="text" inputmode="decimal" autocomplete="off" data-k="tn"></label>
   <label>Precio de venta USD/TN<input type="text" inputmode="decimal" autocomplete="off" data-k="precio"></label>
-  <label>Reintegro expo %<input type="text" inputmode="decimal" autocomplete="off" data-k="reintegroPct" placeholder="2,5"></label>
+  <label>Reintegro expo %<input type="text" inputmode="decimal" autocomplete="off" data-k="reintegroPct" placeholder="tabla"></label>
   <label class="adv">Peso bolsa (kg)<input type="text" inputmode="decimal" autocomplete="off" data-k="pesoBolsa"></label>
   <label>TC oficial ARS/USD<input type="text" inputmode="decimal" autocomplete="off" data-k="fx"></label>
   <label class="adv">TC billete (blue)<input type="text" inputmode="decimal" autocomplete="off" data-k="fxBlue"></label>
@@ -256,7 +256,7 @@ input:disabled,select:disabled{opacity:.75;cursor:not-allowed}
 <div class="card"><h2>Depósito fiscal <small>por unidad</small></h2><div class="scroll"><table class="tar" id="tDep"></table></div></div>
 <div class="card"><h2>Surveyor y fumigación <small>USD por contenedor</small></h2><div class="scroll"><table class="tar" id="tSurv"></table></div></div>
 <div class="card"><h2>Paquete ISB, terminal y plantas</h2><div class="scroll"><table class="tar" id="tOtros"></table></div></div>
-<div class="card"><h2>Profit objetivo por producto <small>% sobre costo · se usa en el semáforo</small></h2><div class="scroll"><table class="tar" id="tObj"></table></div></div>
+<div class="card"><h2>Profit objetivo y reintegro por producto <small>profit: % sobre costo, para el semáforo · reintegro: % del precio de venta</small></h2><div class="scroll"><table class="tar" id="tObj"></table></div></div>
 <div class="card"><h2>Posiciones NCM</h2><div class="scroll"><table class="tar" id="tNcm"></table></div></div>
 </section>
 </main>
@@ -292,6 +292,8 @@ const TARIFAS_BASE = {
   // Azúcar por presentación: [fraccionado / trasvase ARS por TN, envase USD por TN]
   azucarPres: { bb: [14000, 9.6], p25kg: [65000, 0], p1kg: [73000, 15.86] },
   plantas: { Legucer: [60, 60], Caballero: [60, 55] },
+  // Reintegro de exportación por producto (% del precio de venta). Se edita en Tarifas.
+  reintegroPct: { Garbanzo: 2.5, 'Poroto Mungo': 2.5, 'Poroto Adzuki': 2.5, 'Poroto Negro': 2.5, 'Poroto Alubia': 2.5, 'Poroto Light': 2.5, 'Poroto Dark': 2.5, 'Poroto Cranberry': 2.5, 'Azúcar': 2.5 },
   objetivosPct: { Garbanzo: 7, 'Poroto Mungo': 7, 'Poroto Adzuki': 7, 'Poroto Negro': 7, 'Poroto Alubia': 7, 'Poroto Light': 7, 'Poroto Dark': 7, 'Poroto Cranberry': 7, 'Azúcar': 7 },
   ncm: {
     Garbanzo: '0713.20.90', 'Poroto Mungo': '0713.31.90.900N', 'Poroto Adzuki': '0713.32.90.100G',
@@ -465,7 +467,8 @@ function calcular(s, T, precioOverride) {
   const extraBillete = (+s.cobroBillete || 0) * (fBlue - 1);
   const margenTN = precio + extraBillete - costoTN;
   // Reintegro de exportación: % del precio de venta. Se muestra aparte del margen operativo.
-  const reintegroPct = s.reintegroPct == null || s.reintegroPct === '' ? 2.5 : +s.reintegroPct || 0;
+  const reintDef = (T.reintegroPct || {})[s.producto] ?? 2.5;
+  const reintegroPct = s.reintegroPct == null || s.reintegroPct === '' ? reintDef : +s.reintegroPct || 0;
   const reintegroTN = precio * reintegroPct / 100;
   const grupos = GRUPOS.map((g, i) => ({ nombre: g, porTN: filas.filter(f => f.grupo === i).reduce((a, f) => a + f.porTN, 0) }));
   return {
@@ -901,6 +904,7 @@ function calc() {
   $('#rFob').textContent = f2(R.costoFOB);
   $('#rFobbing').textContent = f2(R.fobbing);
   $('#rReintK').textContent = `Reintegro expo (${fmt(R.reintegroPct, 1)}%)`;
+  { const e = $('[data-k=reintegroPct]'); if (e) e.placeholder = `${fmt((T.reintegroPct || {})[S.producto] ?? 2.5, 1)} (Tarifas)`; }
   const chico = t => `<br><small style="font-size:12px;font-weight:500;opacity:.75">${t}</small>`;
   $('#rReint').innerHTML = `${f2(R.reintegroTN)}/TN` + chico(`USD ${f0(R.reintegro)} en la operación`);
   $('#rConReint').innerHTML = `${f2(R.margenConReintegroTN)}/TN` + chico(`USD ${f0(R.profitConReintegro)} · ${f2(R.markupConReintegro)}% s/ costo`);
@@ -1195,7 +1199,7 @@ function renderTarifas() {
     [['bb', 'Azúcar big bag · trasvase ARS/TN · big bag USD/TN'], ['p25kg', 'Azúcar bolsa 25 kg · fraccionado ARS/TN · bolsa USD/TN'], ['p1kg', 'Azúcar paquete 1 kg · fraccionado ARS/TN · plástico USD/TN']]
       .map(([k, t]) => `<tr><td>${t}</td><td><div class="row">${n(`azucarPres.${k}.0`, V.azucarPres?.[k]?.[0] ?? 0)}${n(`azucarPres.${k}.1`, V.azucarPres?.[k]?.[1] ?? 0)}</div></td></tr>`).join('') +
     Object.entries(V.plantas).map(([p, v]) => `<tr><td>Planta ${esc(p)} · cualquier grano / alubia-garbanzo (USD/TN)</td><td><div class="row">${n(`plantas.${p}.0`, v[0])}${n(`plantas.${p}.1`, v[1])}</div></td></tr>`).join('') + '</tbody>';
-  $('#tObj').innerHTML = '<tbody>' + Object.entries(V.objetivosPct || {}).map(([p, v]) => `<tr><td>${esc(p)}</td><td>${n(`objetivosPct.${p}`, v)} %</td></tr>`).join('') + '</tbody>';
+  $('#tObj').innerHTML = '<thead><tr><th>Producto</th><th>Profit objetivo %</th><th>Reintegro expo %</th></tr></thead><tbody>' + Object.entries(V.objetivosPct || {}).map(([p, v]) => `<tr><td>${esc(p)}</td><td>${n(`objetivosPct.${p}`, v)} %</td><td>${n(`reintegroPct.${p}`, V.reintegroPct?.[p] ?? 2.5)} %</td></tr>`).join('') + '</tbody>';
   $('#tNcm').innerHTML = '<tbody>' + Object.entries(V.ncm).map(([p, v]) => `<tr><td>${esc(p)}</td><td><input data-tn2="${esc(p)}" value="${esc(v)}" style="max-width:220px"${ro}></td></tr>`).join('') + '</tbody>';
   $('#selProd').innerHTML = '<option value="">Elegí el producto…</option>' + Object.keys(T.ncm).map(p => `<option>${esc(p)}</option>`).join('');
   $('#selPlanta').innerHTML = Object.keys(T.plantas).map(p => `<option>${esc(p)}</option>`).join('');
