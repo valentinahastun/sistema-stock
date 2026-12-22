@@ -154,6 +154,7 @@ input:disabled,select:disabled{opacity:.75;cursor:not-allowed}
   <div class="f">
    <label>Unidad<select data-k="unidad"><option value="c20">Contenedor 20'</option><option value="c40">Contenedor 40'</option><option value="camion">Camión</option></select></label>
    <label>TN por unidad<input type="text" inputmode="decimal" autocomplete="off" data-k="tnUnidad"></label>
+   <label id="lblPallet">Palletizada<select data-k="pallet"><option value="">No</option><option value="1000">Sí · big bag 1.000 kg</option><option value="1250">Sí · big bag 1.250 kg (solo 40')</option></select></label>
    <label class="adv">Depósito fiscal<select data-k="deposito" id="selDep"><option>CENSER</option><option>SAN MARTIN</option><option>DEFIBE</option><option>CONTROL UNION</option><option>GRUPO PAZ</option></select></label>
    <label class="adv">Surveyor peso + calidad<select data-k="surveyor"><option>ISB</option><option>OPERAGRO</option><option>BIOFIX</option><option value="TUCUMAN">Tucumán (por jornada)</option><option>Ninguno</option></select></label>
    <label class="adv">Jornadas de carga (surveyor Tucumán)<input type="text" inputmode="decimal" autocomplete="off" data-k="jornadas" placeholder="1"></label>
@@ -282,6 +283,8 @@ const TARIFAS_BASE = {
   // Surveyor en Tucumán: USD por jornada de carga, sin importar cuántos contenedores
   surveyorJornada: { TUCUMAN: 450 },
   terminal: [510, 620],
+  // Carga palletizada: un pallet por big bag (USD por pallet). Stretch o sunchado: USD por pallet.
+  pallet: { usd: 0, stretch: 0 },
   plantas: { Legucer: [60, 60], Caballero: [60, 55] },
   objetivosPct: { Garbanzo: 7, 'Poroto Mungo': 7, 'Poroto Adzuki': 7, 'Poroto Negro': 7, 'Poroto Alubia': 7, 'Poroto Light': 7, 'Poroto Dark': 7, 'Poroto Cranberry': 7, 'Azúcar': 7 },
   ncm: {
@@ -425,6 +428,12 @@ function calcular(s, T, precioOverride) {
     if (s.forrado) add(0, 'Forrado', `${s.provFum} ${uLabel} · USD ${fmt(sv('Forrado', s.provFum), 0)} × ${unidades}`, porUnidad(sv('Forrado', s.provFum)), 'forrado');
   }
   if (s.mantaGel) add(0, 'Manta gel', `${s.provFum} ${uLabel} · USD ${fmt(sv('Manta Gel', s.provFum), 0)} × ${unidades}`, porUnidad(sv('Manta Gel', s.provFum)), 'manta');
+  if (s.pallet && s.unidad !== 'camion') {
+    const kg = +s.pallet || 1000, P = T.pallet || {}, cu = (+P.usd || 0) + (+P.stretch || 0);
+    const n = Math.ceil(tn * 1000 / kg - 1e-9);
+    add(0, 'Pallets', cu ? `${n} big bags de ${fmt(kg, 0)} kg · USD ${fmt(cu, 2)} por pallet (pallet ${fmt(+P.usd || 0, 2)} + stretch/sunchado ${fmt(+P.stretch || 0, 2)})`
+      : `${n} big bags de ${fmt(kg, 0)} kg · falta cargar el costo del pallet en Tarifas`, n * cu / tn);
+  }
   if (s.terminal && s.unidad !== 'camion') add(0, 'Ingreso a terminal', `${uLabel} · USD ${fmt(T.terminal[iu], 0)} × ${unidades}`, porUnidad(T.terminal[iu]), 'terminal');
 
  
@@ -795,7 +804,22 @@ function cargarFormSim() {
   if (S.merc.proceso == null || S.merc.bolsasTN == null) { const p = partesNatural(S, T); S.merc.proceso ??= p[2][1]; S.merc.bolsasTN ??= Math.round(p[3][1] * 100) / 100; }
   delete S.merc.caidaTN; delete S.merc.descarteTN;
   $$('[data-k]').forEach(el => { const v = getP(S, el.dataset.k); if (el.type === 'checkbox') el.checked = !!v; else el.value = v ?? ''; });
-  renderLineas(); renderRapidos(); renderOvr(); calc();
+  mostrarPallet(); renderLineas(); renderRapidos(); renderOvr(); calc();
+}
+// Palletizada: big bags por contenedor (20' solo con big bags de 1.000 kg)
+const BB_POR_CNT = { c20: { 1000: 20 }, c40: { 1000: 26, 1250: 20 } };
+function ajustarPallet(k) {
+  if (S.unidad === 'camion') S.pallet = '';
+  if (S.pallet && !(BB_POR_CNT[S.unidad] || {})[S.pallet]) { S.pallet = '1000'; toast("En 20' van big bags de 1.000 kg"); }
+  if (S.pallet) { const kg = +S.pallet; S.tnUnidad = BB_POR_CNT[S.unidad][kg] * kg / 1000; S.pesoBolsa = kg; }
+  else if (k === 'unidad' || k === 'pallet') { S.tnUnidad = S.unidad === 'camion' ? 27.5 : 24; if (k === 'pallet') S.pesoBolsa = 25; }
+  ['tnUnidad', 'pesoBolsa', 'pallet'].forEach(x => { const e = $(`[data-k=${x}]`); if (e) e.value = S[x] ?? ''; });
+  mostrarPallet();
+}
+function mostrarPallet() {
+  const sel = $('[data-k=pallet]'); if (!sel) return;
+  $('#lblPallet').hidden = S.unidad === 'camion';
+  sel.querySelector('option[value="1250"]').disabled = S.unidad !== 'c40';
 }
 function renderOvr() {
   const items = [['consolidacion', 'Consolidación'], ['precinto', 'Precintado'], ['paquete', 'Paquete ISB'], ['surveyor', 'Surveyor'], ['fumigacion', 'Fumigación'], ['forrado', 'Forrado'], ['manta', 'Manta gel'], ['terminal', 'Terminal']];
@@ -1127,7 +1151,8 @@ function renderTarifas() {
     Object.entries(V.surveyor).map(([s, o]) => `<tr><td>${esc(s)}</td>` + provs.map(p => `<td>${n(`surveyor.${s}.${p}.0`, o[p]?.[0] ?? 0)}</td><td>${n(`surveyor.${s}.${p}.1`, o[p]?.[1] ?? 0)}</td>`).join('') + '</tr>').join('') + '</tbody>';
   $('#tOtros').innerHTML = `<tbody><tr><td>Paquete ISB 20' (1 a 4 cont.)</td><td>${n('paqueteISB.c20_1a4', V.paqueteISB.c20_1a4)}</td></tr>
     <tr><td>Paquete ISB 20' (5 o más)</td><td>${n('paqueteISB.c20_5mas', V.paqueteISB.c20_5mas)}</td></tr><tr><td>Paquete ISB 40'</td><td>${n('paqueteISB.c40', V.paqueteISB.c40)}</td></tr>
-    <tr><td>Ingreso a terminal 20'</td><td>${n('terminal.0', V.terminal[0])}</td></tr><tr><td>Ingreso a terminal 40'</td><td>${n('terminal.1', V.terminal[1])}</td></tr>` +
+    <tr><td>Ingreso a terminal 20'</td><td>${n('terminal.0', V.terminal[0])}</td></tr><tr><td>Ingreso a terminal 40'</td><td>${n('terminal.1', V.terminal[1])}</td></tr>
+    <tr><td>Pallet (USD c/u · uno por big bag)</td><td>${n('pallet.usd', V.pallet?.usd ?? 0)}</td></tr><tr><td>Stretch o sunchado (USD por pallet)</td><td>${n('pallet.stretch', V.pallet?.stretch ?? 0)}</td></tr>` +
     Object.entries(V.plantas).map(([p, v]) => `<tr><td>Planta ${esc(p)} · cualquier grano / alubia-garbanzo (USD/TN)</td><td><div class="row">${n(`plantas.${p}.0`, v[0])}${n(`plantas.${p}.1`, v[1])}</div></td></tr>`).join('') + '</tbody>';
   $('#tObj').innerHTML = '<tbody>' + Object.entries(V.objetivosPct || {}).map(([p, v]) => `<tr><td>${esc(p)}</td><td>${n(`objetivosPct.${p}`, v)} %</td></tr>`).join('') + '</tbody>';
   $('#tNcm').innerHTML = '<tbody>' + Object.entries(V.ncm).map(([p, v]) => `<tr><td>${esc(p)}</td><td><input data-tn2="${esc(p)}" value="${esc(v)}" style="max-width:220px"${ro}></td></tr>`).join('') + '</tbody>';
@@ -1171,7 +1196,7 @@ document.addEventListener('input', e => {
     setP(S, el.dataset.k, el.dataset.k === 'merc.grano' ? +v : v);
     if (el.dataset.k === 'merc.planta' || el.dataset.k === 'merc.grano') { const pl = T.plantas[S.merc.planta] || [0, 0]; S.merc.proceso = pl[S.merc.grano ? 1 : 0] || 0; $('[data-k="merc.proceso"]').value = S.merc.proceso; }
     if (el.dataset.k === 'producto') { S.objetivoPct = objetivoDefault(); sincronizarQDesdeSim(false); pistaCliente(); }
-    if (el.dataset.k === 'unidad') { S.tnUnidad = S.unidad === 'camion' ? 27.5 : 24; $('[data-k=tnUnidad]').value = S.tnUnidad; }
+    if (el.dataset.k === 'unidad' || el.dataset.k === 'pallet') ajustarPallet(el.dataset.k);
     if (el.dataset.k === 'precio') { Q.precio = S.precio; cargarFormQ(); }
     calc(); }
   else if (el.dataset.o) { S.overrides = S.overrides || {}; if (el.value === '') delete S.overrides[el.dataset.o]; else S.overrides[el.dataset.o] = num(el.value); calc(); }
