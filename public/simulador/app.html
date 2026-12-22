@@ -117,6 +117,7 @@ input:disabled,select:disabled{opacity:.75;cursor:not-allowed}
 <div>
  <div class="card"><h2>Producto y venta</h2><div class="body f">
   <label>Producto<select data-k="producto" id="selProd"></select></label>
+  <label id="lblPres" hidden>Presentación<select data-k="presentacion"><option value="bb">Big bag</option><option value="p25kg">Bolsa 25 kg</option><option value="p1kg">Paquete 1 kg</option></select></label>
   <label>TN a exportar<input type="text" inputmode="decimal" autocomplete="off" data-k="tn"></label>
   <label>Precio de venta USD/TN<input type="text" inputmode="decimal" autocomplete="off" data-k="precio"></label>
   <label>Reintegro expo %<input type="text" inputmode="decimal" autocomplete="off" data-k="reintegroPct" placeholder="2,5"></label>
@@ -288,6 +289,8 @@ const TARIFAS_BASE = {
   terminal: [510, 620],
   // Carga palletizada: un pallet por big bag (USD por pallet). Stretch o sunchado: USD por pallet.
   pallet: { usd: 0, stretch: 0 },
+  // Azúcar por presentación: [fraccionado / trasvase ARS por TN, envase USD por TN]
+  azucarPres: { bb: [14000, 9.6], p25kg: [65000, 0], p1kg: [73000, 15.86] },
   plantas: { Legucer: [60, 60], Caballero: [60, 55] },
   objetivosPct: { Garbanzo: 7, 'Poroto Mungo': 7, 'Poroto Adzuki': 7, 'Poroto Negro': 7, 'Poroto Alubia': 7, 'Poroto Light': 7, 'Poroto Dark': 7, 'Poroto Cranberry': 7, 'Azúcar': 7 },
   ncm: {
@@ -343,7 +346,7 @@ const PRESETS = {
     return s;
   },
   azucar: () => ({
-    nombre: 'Azúcar · camión', producto: 'Azúcar', tn: 27.5, pesoBolsa: 50, precio: '', fx: 1529,
+    nombre: 'Azúcar · camión', producto: 'Azúcar', presentacion: 'bb', tn: 27.5, pesoBolsa: 50, precio: '', fx: 1529,
     unidad: 'camion', tnUnidad: 27.5, deposito: 'GRUPO PAZ', surveyor: 'Ninguno', provFum: 'ISB', fumigacion: 'Ninguno',
     mantaGel: false, forrado: false, terminal: false, consolidacion: true, precinto: false,
     merc: { tipo: 'procesada', precio: '', moneda: 'ARS', unidad: 'bolsa', kgBolsa: 50, iva: 21,
@@ -352,8 +355,6 @@ const PRESETS = {
       L(1, 'Honorarios despachante', 0.6, 'USD', 'pct'),
       L(1, 'Gastos operativos', 60, 'USD', 'unidad'),
       L(1, 'Fito + certificado', 70, 'USD', 'op'),
-      L(2, 'Fraccionado', 700, 'ARS', 'bolsa'),
-      L(2, 'Bolsas de salida', 0.08, 'USD', 'bolsa'),
       L(2, 'Etiquetado', 50, 'USD', 'unidad'),
       L(2, 'Carga / descarga camión', 0, 'USD', 'bolsa'),
       L(3, 'Flete interno', 350, 'ARS', 'bolsa'),
@@ -443,6 +444,12 @@ function calcular(s, T, precioOverride) {
   if (s.merc.tipo === 'natural') {
     for (const [n, v, d] of partesNatural(s, T)) if (v || n === 'Compra natural') add(2, n, 'Natural · ' + d, v).merc = true;
   } else { const merc = costoMercaderia(s, T); add(2, 'Mercadería', merc.nota, merc.total).merc = true; }
+  const PRES = { bb: ['Trasvase a big bag', 'Big bag'], p25kg: ['Fraccionado x25 kg (incluye pallet)', 'Bolsa 25 kg'], p1kg: ['Fraccionado x1 kg', 'Plástico impreso'] };
+  if (s.producto === 'Azúcar' && PRES[s.presentacion]) {
+    const [fr, env] = ((T.azucarPres || {})[s.presentacion]) || [0, 0], [nFr, nEnv] = PRES[s.presentacion];
+    add(2, nFr, `ARS ${fmt(+fr || 0, 0)} por TN`, (+fr || 0) / s.fx).merc = true;
+    if (+env) add(2, nEnv, `USD ${fmt(+env, 2)} por TN`, +env).merc = true;
+  }
   if (+s.merc.afuera) add(2, 'Compra: monto por afuera', `USD ${fmt(+s.merc.afuera)} billete × ${fmt(fBlue, 4)}`, +s.merc.afuera * fBlue).merc = true;
 
  
@@ -812,7 +819,7 @@ function cargarFormSim() {
   if (S.merc.proceso == null || S.merc.bolsasTN == null) { const p = partesNatural(S, T); S.merc.proceso ??= p[2][1]; S.merc.bolsasTN ??= Math.round(p[3][1] * 100) / 100; }
   delete S.merc.caidaTN; delete S.merc.descarteTN;
   $$('[data-k]').forEach(el => { const v = getP(S, el.dataset.k); if (el.type === 'checkbox') el.checked = !!v; else el.value = v ?? ''; });
-  mostrarPallet(); renderLineas(); renderRapidos(); renderOvr(); calc();
+  mostrarPallet(); mostrarPres(); if (S.producto === 'Azúcar') limpiarGastosPres(); renderLineas(); renderRapidos(); renderOvr(); calc();
 }
 // Palletizada: big bags por contenedor (20' solo con big bags de 1.000 kg)
 const BB_POR_CNT = { c20: { 1000: 20 }, c40: { 1000: 26, 1250: 20 } };
@@ -823,6 +830,18 @@ function ajustarPallet(k) {
   else if (k === 'unidad' || k === 'pallet') { S.tnUnidad = S.unidad === 'camion' ? 27.5 : 24; if (k === 'pallet') S.pesoBolsa = 25; }
   ['tnUnidad', 'pesoBolsa', 'pallet'].forEach(x => { const e = $(`[data-k=${x}]`); if (e) e.value = S[x] ?? ''; });
   mostrarPallet();
+}
+function mostrarPres() {
+  const az = S.producto === 'Azúcar';
+  $('#lblPres').hidden = !az;
+  if (az && !S.presentacion) { S.presentacion = 'bb'; $('[data-k=presentacion]').value = 'bb'; }
+}
+// Las simulaciones viejas de azúcar traen fraccionado y bolsas como gastos sueltos: con la
+// presentación se sacan para no contarlos dos veces.
+function limpiarGastosPres() {
+  const antes = S.lineas.length;
+  S.lineas = S.lineas.filter(l => !(l.grupo === 2 && /^(fraccionado|bolsas de salida|trasvase)/i.test(l.concepto)));
+  if (S.lineas.length < antes) { renderLineas(); renderRapidos(); toast('Saqué el fraccionado y las bolsas de Gastos: ahora los pone la presentación'); }
 }
 function mostrarPallet() {
   const sel = $('[data-k=pallet]'); if (!sel) return;
@@ -1169,6 +1188,8 @@ function renderTarifas() {
     <tr><td>Paquete ISB 20' (5 o más)</td><td>${n('paqueteISB.c20_5mas', V.paqueteISB.c20_5mas)}</td></tr><tr><td>Paquete ISB 40'</td><td>${n('paqueteISB.c40', V.paqueteISB.c40)}</td></tr>
     <tr><td>Ingreso a terminal 20'</td><td>${n('terminal.0', V.terminal[0])}</td></tr><tr><td>Ingreso a terminal 40'</td><td>${n('terminal.1', V.terminal[1])}</td></tr>
     <tr><td>Pallet (USD c/u · uno por big bag)</td><td>${n('pallet.usd', V.pallet?.usd ?? 0)}</td></tr><tr><td>Stretch o sunchado (USD por pallet)</td><td>${n('pallet.stretch', V.pallet?.stretch ?? 0)}</td></tr>` +
+    [['bb', 'Azúcar big bag · trasvase ARS/TN · big bag USD/TN'], ['p25kg', 'Azúcar bolsa 25 kg · fraccionado ARS/TN · bolsa USD/TN'], ['p1kg', 'Azúcar paquete 1 kg · fraccionado ARS/TN · plástico USD/TN']]
+      .map(([k, t]) => `<tr><td>${t}</td><td><div class="row">${n(`azucarPres.${k}.0`, V.azucarPres?.[k]?.[0] ?? 0)}${n(`azucarPres.${k}.1`, V.azucarPres?.[k]?.[1] ?? 0)}</div></td></tr>`).join('') +
     Object.entries(V.plantas).map(([p, v]) => `<tr><td>Planta ${esc(p)} · cualquier grano / alubia-garbanzo (USD/TN)</td><td><div class="row">${n(`plantas.${p}.0`, v[0])}${n(`plantas.${p}.1`, v[1])}</div></td></tr>`).join('') + '</tbody>';
   $('#tObj').innerHTML = '<tbody>' + Object.entries(V.objetivosPct || {}).map(([p, v]) => `<tr><td>${esc(p)}</td><td>${n(`objetivosPct.${p}`, v)} %</td></tr>`).join('') + '</tbody>';
   $('#tNcm').innerHTML = '<tbody>' + Object.entries(V.ncm).map(([p, v]) => `<tr><td>${esc(p)}</td><td><input data-tn2="${esc(p)}" value="${esc(v)}" style="max-width:220px"${ro}></td></tr>`).join('') + '</tbody>';
@@ -1213,6 +1234,7 @@ document.addEventListener('input', e => {
     if (el.dataset.k === 'merc.planta' || el.dataset.k === 'merc.grano') { const pl = T.plantas[S.merc.planta] || [0, 0]; S.merc.proceso = pl[S.merc.grano ? 1 : 0] || 0; $('[data-k="merc.proceso"]').value = S.merc.proceso; }
     if (el.dataset.k === 'producto') { S.objetivoPct = objetivoDefault(); sincronizarQDesdeSim(false); pistaCliente(); }
     if (el.dataset.k === 'unidad' || el.dataset.k === 'pallet') ajustarPallet(el.dataset.k);
+    if (el.dataset.k === 'producto' || el.dataset.k === 'presentacion') { mostrarPres(); if (S.producto === 'Azúcar') limpiarGastosPres(); }
     if (el.dataset.k === 'precio') { Q.precio = S.precio; cargarFormQ(); }
     calc(); }
   else if (el.dataset.o) { S.overrides = S.overrides || {}; if (el.value === '') delete S.overrides[el.dataset.o]; else S.overrides[el.dataset.o] = num(el.value); calc(); }
