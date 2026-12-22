@@ -119,6 +119,7 @@ input:disabled,select:disabled{opacity:.75;cursor:not-allowed}
   <label>Producto<select data-k="producto" id="selProd"></select></label>
   <label>TN a exportar<input type="text" inputmode="decimal" autocomplete="off" data-k="tn"></label>
   <label>Precio de venta USD/TN<input type="text" inputmode="decimal" autocomplete="off" data-k="precio"></label>
+  <label>Reintegro expo %<input type="text" inputmode="decimal" autocomplete="off" data-k="reintegroPct" placeholder="2,5"></label>
   <label class="adv">Peso bolsa (kg)<input type="text" inputmode="decimal" autocomplete="off" data-k="pesoBolsa"></label>
   <label>TC oficial ARS/USD<input type="text" inputmode="decimal" autocomplete="off" data-k="fx"></label>
   <label class="adv">TC billete (blue)<input type="text" inputmode="decimal" autocomplete="off" data-k="fxBlue"></label>
@@ -187,6 +188,8 @@ input:disabled,select:disabled{opacity:.75;cursor:not-allowed}
    <div class="kpi"><span class="k">Facturación</span><b id="rFact"></b></div>
    <div class="kpi"><span class="k">Costo FOB (sin flete)</span><b id="rFob"></b></div>
    <div class="kpi"><span class="k">Fobbing (sin merc. ni flete)</span><b id="rFobbing"></b></div>
+   <div class="kpi"><span class="k" id="rReintK">Reintegro expo</span><b id="rReint"></b></div>
+   <div class="kpi"><span class="k">Margen con reintegro</span><b id="rConReint"></b></div>
   </div>
  </div>
  <div class="card"><h2>De dónde sale el margen <small>USD por TN</small></h2><div class="body" id="cascada"></div></div>
@@ -454,8 +457,13 @@ function calcular(s, T, precioOverride) {
   const costoTN = filas.reduce((a, f) => a + f.porTN, 0);
   const extraBillete = (+s.cobroBillete || 0) * (fBlue - 1);
   const margenTN = precio + extraBillete - costoTN;
+  // Reintegro de exportación: % del precio de venta. Se muestra aparte del margen operativo.
+  const reintegroPct = s.reintegroPct == null || s.reintegroPct === '' ? 2.5 : +s.reintegroPct || 0;
+  const reintegroTN = precio * reintegroPct / 100;
   const grupos = GRUPOS.map((g, i) => ({ nombre: g, porTN: filas.filter(f => f.grupo === i).reduce((a, f) => a + f.porTN, 0) }));
   return {
+    reintegroPct, reintegroTN, reintegro: reintegroTN * tn, margenConReintegroTN: margenTN + reintegroTN,
+    profitConReintegro: (margenTN + reintegroTN) * tn, markupConReintegro: costoTN ? (margenTN + reintegroTN) / costoTN * 100 : 0,
     filas, grupos, unidades, bolsas: Math.round(tn * bolsasTN), precio, costoTN, margenTN, fleteTN,
     costoTotal: costoTN * tn, facturado: precio * tn, profit: margenTN * tn,
     margenPct: precio ? margenTN / precio * 100 : 0, markup: costoTN ? margenTN / costoTN * 100 : 0,
@@ -868,6 +876,10 @@ function calc() {
   $('#rFact').textContent = 'USD ' + f0(R.facturado);
   $('#rFob').textContent = f2(R.costoFOB);
   $('#rFobbing').textContent = f2(R.fobbing);
+  $('#rReintK').textContent = `Reintegro expo (${fmt(R.reintegroPct, 1)}%)`;
+  $('#rReint').textContent = `${f2(R.reintegroTN)}/TN · USD ${f0(R.reintegro)}`;
+  $('#rConReint').textContent = `${f2(R.margenConReintegroTN)}/TN · USD ${f0(R.profitConReintegro)} · ${f2(R.markupConReintegro)}%`;
+  $('#rConReint').classList.toggle('neg', R.margenConReintegroTN < 0);
   $('#mM').textContent = f2(R.margenTN); $('#mP').textContent = f0(R.profit); $('#mPct').textContent = f2(R.markup) + '%';
   $('#mLine').innerHTML = `Costo <b>${f2(R.costoTN)}</b> · FOB <b>${f2(R.costoFOB)}</b> · Fobbing <b>${f2(R.fobbing)}</b>`;
   ['#mM', '#mP'].forEach(s => $(s).classList.toggle('neg', neg));
@@ -883,7 +895,9 @@ function calc() {
     fs.forEach(f => h += `<tr><td>${esc(f.concepto)}</td><td><small>${esc(f.detalle)}</small></td><td class="num">${f2(f.porTN)}</td><td class="num">${f2(f.total)}</td><td class="num">${f2(f.porTN / R.costoTN * 100)}%</td></tr>`);
   });
   h += `<tr class="tot"><td>Costo total</td><td></td><td class="num">${f2(R.costoTN)}</td><td class="num">${f2(R.costoTotal)}</td><td class="num">100%</td></tr>
-    <tr class="tot"><td>Margen</td><td></td><td class="num${neg ? ' neg' : ''}">${f2(R.margenTN)}</td><td class="num${neg ? ' neg' : ''}">${f2(R.profit)}</td><td class="num">${f2(R.margenPct)}% s/ venta</td></tr></tbody>`;
+    <tr class="tot"><td>Margen</td><td></td><td class="num${neg ? ' neg' : ''}">${f2(R.margenTN)}</td><td class="num${neg ? ' neg' : ''}">${f2(R.profit)}</td><td class="num">${f2(R.margenPct)}% s/ venta</td></tr>
+    <tr><td>Reintegro de exportación</td><td><small>${fmt(R.reintegroPct, 1)}% × precio de venta ${f2(R.precio)}</small></td><td class="num">${f2(R.reintegroTN)}</td><td class="num">${f2(R.reintegro)}</td><td></td></tr>
+    <tr class="tot"><td>Margen con reintegro</td><td></td><td class="num${R.margenConReintegroTN < 0 ? ' neg' : ''}">${f2(R.margenConReintegroTN)}</td><td class="num${R.margenConReintegroTN < 0 ? ' neg' : ''}">${f2(R.profitConReintegro)}</td><td class="num">${f2(R.markupConReintegro)}% s/ costo</td></tr></tbody>`;
   $('#tDet').innerHTML = h;
   $$('[data-tn]').forEach(el => { const f = R.filas.find(x => x.lid === el.dataset.tn); el.textContent = f ? `= ${f2(f.porTN)} USD/TN` : ''; });
   $$('[data-qtn]').forEach(el => { const f = R.filas.find(x => x.lid === el.dataset.qtn); el.textContent = f ? `= ${f2(f.porTN)} USD/TN` : ''; });
