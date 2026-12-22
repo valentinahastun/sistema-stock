@@ -878,8 +878,9 @@ function calc() {
   $('#rFob').textContent = f2(R.costoFOB);
   $('#rFobbing').textContent = f2(R.fobbing);
   $('#rReintK').textContent = `Reintegro expo (${fmt(R.reintegroPct, 1)}%)`;
-  $('#rReint').textContent = `${f2(R.reintegroTN)}/TN · USD ${f0(R.reintegro)}`;
-  $('#rConReint').textContent = `${f2(R.margenConReintegroTN)}/TN · USD ${f0(R.profitConReintegro)} · ${f2(R.markupConReintegro)}%`;
+  const chico = t => `<br><small style="font-size:12px;font-weight:500;opacity:.75">${t}</small>`;
+  $('#rReint').innerHTML = `${f2(R.reintegroTN)}/TN` + chico(`USD ${f0(R.reintegro)} en la operación`);
+  $('#rConReint').innerHTML = `${f2(R.margenConReintegroTN)}/TN` + chico(`USD ${f0(R.profitConReintegro)} · ${f2(R.markupConReintegro)}% s/ costo`);
   $('#rConReint').classList.toggle('neg', R.margenConReintegroTN < 0);
   $('#mM').textContent = f2(R.margenTN); $('#mP').textContent = f0(R.profit); $('#mPct').textContent = f2(R.markup) + '%';
   $('#mLine').innerHTML = `Costo <b>${f2(R.costoTN)}</b> · FOB <b>${f2(R.costoFOB)}</b> · Fobbing <b>${f2(R.fobbing)}</b>`;
