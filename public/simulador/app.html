@@ -841,7 +841,11 @@ function mostrarPres() {
 function limpiarGastosPres() {
   const antes = S.lineas.length;
   S.lineas = S.lineas.filter(l => !(l.grupo === 2 && /^(fraccionado|bolsas de salida|trasvase)/i.test(l.concepto)));
-  if (S.lineas.length < antes) { renderLineas(); renderRapidos(); toast('Saqué el fraccionado y las bolsas de Gastos: ahora los pone la presentación'); }
+  // El azúcar se compra y se fletea por bolsa de 50 kg (20 bolsas = 1 TN), sea cual sea la presentación
+  S.lineas.forEach(l => { if (/^flete interno \(/i.test(l.concepto)) l.concepto = 'Flete interno'; });
+  if (+S.pesoBolsa !== 50) { S.pesoBolsa = 50; const e = $('[data-k=pesoBolsa]'); if (e) e.value = 50; }
+  if (S.lineas.length < antes) toast('Saqué el fraccionado y las bolsas de Gastos: ahora los pone la presentación');
+  renderLineas(); renderRapidos();
 }
 function mostrarPallet() {
   const sel = $('[data-k=pallet]'); if (!sel) return;
