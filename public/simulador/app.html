@@ -177,7 +177,7 @@ input:disabled,select:disabled{opacity:.75;cursor:not-allowed}
 </div>
 <aside class="res">
  <div class="hero" id="hero">
-  <div class="k">Margen por TN</div><div class="big" id="rMargen">0</div>
+  <div class="k">Margen por TN</div><div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap"><div class="big" id="rMargen">0</div><div id="rMargenReint" style="font-size:20px;font-weight:600;line-height:1.25"></div></div>
   <div class="sem"><p id="semTxt" style="margin:0"></p>
    <div class="row" style="margin-top:8px"><label class="objl">Profit objetivo<input type="text" inputmode="decimal" autocomplete="off" id="objV"></label><span class="note">% s/ costo</span><button class="btn o" id="objUsar">Usar precio mínimo</button></div></div>
   <div class="note" id="rMargenSub" style="margin-top:8px"></div>
@@ -869,6 +869,7 @@ function calc() {
   if (S.merc.tipo === 'natural') { const p = partesNatural(S, T); $('#natTotal').innerHTML = 'Caída: ' + esc(p[4][2]) + ' = <b>' + f2(p[4][1]) + '</b> · Descarte: ' + f2(p[5][1]) + ' · Costo de la compra natural: <b>' + f2(p.reduce((x, y) => x + y[1], 0)) + ' USD/TN</b>'; }
   const neg = R.margenTN < 0;
   $('#rMargen').textContent = 'USD ' + f2(R.margenTN); $('#rMargen').classList.toggle('neg', neg);
+  $('#rMargenReint').innerHTML = R.reintegroTN ? `+ ${f2(R.reintegroTN)} <span style="font-size:13px;font-weight:500">reintegro</span><br>= USD ${f2(R.margenConReintegroTN)} <span style="font-size:13px;font-weight:500">con reintegro</span>` : '';
   $('#rMargenSub').textContent = `Precio ${f2(R.precio)}${R.extraBillete ? ' + ' + f2(R.extraBillete) + ' por cobro en billete' : ''} − costo ${f2(R.costoTN)} USD/TN · en billete ${f2(R.margenBillete)} USD/TN · profit ${f2(R.markup)}% sobre costo`;
   $('#rProfit').textContent = 'USD ' + f0(R.profit); $('#rProfit').classList.toggle('neg', neg);
   $('#rPct').textContent = f2(R.markup) + '%';
