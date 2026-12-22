@@ -121,7 +121,7 @@ input:disabled,select:disabled{opacity:.75;cursor:not-allowed}
   <label>TN a exportar<input type="text" inputmode="decimal" autocomplete="off" data-k="tn"></label>
   <label>Precio de venta USD/TN<input type="text" inputmode="decimal" autocomplete="off" data-k="precio"></label>
   <label>Reintegro expo %<input type="text" inputmode="decimal" autocomplete="off" data-k="reintegroPct" placeholder="tabla"></label>
-  <label class="adv">Peso bolsa (kg)<input type="text" inputmode="decimal" autocomplete="off" data-k="pesoBolsa"></label>
+  <label class="adv">Peso bolsa de entrada (kg)<input type="text" inputmode="decimal" autocomplete="off" data-k="pesoBolsa"></label>
   <label>TC oficial ARS/USD<input type="text" inputmode="decimal" autocomplete="off" data-k="fx"></label>
   <label class="adv">TC billete (blue)<input type="text" inputmode="decimal" autocomplete="off" data-k="fxBlue"></label>
   <label class="adv">Del precio, cobrado en billete USD/TN<input type="text" inputmode="decimal" autocomplete="off" data-k="cobroBillete"></label>
@@ -256,7 +256,7 @@ input:disabled,select:disabled{opacity:.75;cursor:not-allowed}
 <div class="card"><h2>Depósito fiscal <small>por unidad</small></h2><div class="scroll"><table class="tar" id="tDep"></table></div></div>
 <div class="card"><h2>Surveyor y fumigación <small>USD por contenedor</small></h2><div class="scroll"><table class="tar" id="tSurv"></table></div></div>
 <div class="card"><h2>Paquete ISB, terminal y plantas</h2><div class="scroll"><table class="tar" id="tOtros"></table></div></div>
-<div class="card"><h2>Azúcar por presentación <small>el simulador multiplica el fraccionado × 20 (bolsas de 50 kg por TN)</small></h2><div class="scroll"><table class="tar" id="tAzu"></table></div></div>
+<div class="card"><h2>Azúcar por presentación <small>el fraccionado se multiplica por 1.000 / peso bolsa (ej.: bolsas de 50 kg → × 20)</small></h2><div class="scroll"><table class="tar" id="tAzu"></table></div></div>
 <div class="card"><h2>Profit objetivo y reintegro por producto <small>profit: % sobre costo, para el semáforo · reintegro: % del precio de venta</small></h2><div class="scroll"><table class="tar" id="tObj"></table></div></div>
 <div class="card"><h2>Posiciones NCM</h2><div class="scroll"><table class="tar" id="tNcm"></table></div></div>
 </section>
@@ -450,7 +450,8 @@ function calcular(s, T, precioOverride) {
   const PRES = { bb: ['Trasvase a big bag', 'Big bag'], p25kg: ['Fraccionado x25 kg (incluye pallet)', 'Bolsa 25 kg'], p1kg: ['Fraccionado x1 kg', 'Plástico impreso'] };
   if (s.producto === 'Azúcar' && PRES[s.presentacion]) {
     const [fr, env] = ((T.azucarPres50 || {})[s.presentacion]) || [0, 0], [nFr, nEnv] = PRES[s.presentacion];
-    add(2, nFr, `ARS ${fmt(+fr || 0, 0)} por bolsa de 50 kg × 20 = ARS ${fmt((+fr || 0) * 20, 0)} por TN`, (+fr || 0) * 20 / s.fx).merc = true;
+    // Por bolsa de entrada: × (1.000 / peso bolsa) bolsas por TN
+    add(2, nFr, `ARS ${fmt(+fr || 0, 0)} por bolsa × ${fmt(bolsasTN, bolsasTN % 1 ? 2 : 0)} bolsas de ${fmt(s.pesoBolsa || 25, 0)} kg = ARS ${fmt((+fr || 0) * bolsasTN, 0)} por TN`, (+fr || 0) * bolsasTN / s.fx).merc = true;
     if (+env) add(2, nEnv, `USD ${fmt(+env, 2)} por TN`, +env).merc = true;
   }
   if (+s.merc.afuera) add(2, 'Compra: monto por afuera', `USD ${fmt(+s.merc.afuera)} billete × ${fmt(fBlue, 4)}`, +s.merc.afuera * fBlue).merc = true;
@@ -845,9 +846,7 @@ function mostrarPres() {
 function limpiarGastosPres() {
   const antes = S.lineas.length;
   S.lineas = S.lineas.filter(l => !(l.grupo === 2 && /^(fraccionado|bolsas de salida|trasvase)/i.test(l.concepto)));
-  // El azúcar se compra y se fletea por bolsa de 50 kg (20 bolsas = 1 TN), sea cual sea la presentación
   S.lineas.forEach(l => { if (/^flete interno \(/i.test(l.concepto)) l.concepto = 'Flete interno'; });
-  if (+S.pesoBolsa !== 50) { S.pesoBolsa = 50; const e = $('[data-k=pesoBolsa]'); if (e) e.value = 50; }
   if (S.lineas.length < antes) toast('Saqué el fraccionado y las bolsas de Gastos: ahora los pone la presentación');
   renderLineas(); renderRapidos();
 }
@@ -1198,7 +1197,7 @@ function renderTarifas() {
     <tr><td>Ingreso a terminal 20'</td><td>${n('terminal.0', V.terminal[0])}</td></tr><tr><td>Ingreso a terminal 40'</td><td>${n('terminal.1', V.terminal[1])}</td></tr>
     <tr><td>Pallet (USD c/u · uno por big bag)</td><td>${n('pallet.usd', V.pallet?.usd ?? 0)}</td></tr><tr><td>Stretch o sunchado (USD por pallet)</td><td>${n('pallet.stretch', V.pallet?.stretch ?? 0)}</td></tr>` +
     Object.entries(V.plantas).map(([p, v]) => `<tr><td>Planta ${esc(p)} · cualquier grano / alubia-garbanzo (USD/TN)</td><td><div class="row">${n(`plantas.${p}.0`, v[0])}${n(`plantas.${p}.1`, v[1])}</div></td></tr>`).join('') + '</tbody>';
-  $('#tAzu').innerHTML = '<thead><tr><th>Presentación</th><th>Cómo se arma</th><th>Fraccionado o embolsado<br><small>ARS por bolsa de 50 kg</small></th><th>Envase<br><small>USD por TN</small></th></tr></thead><tbody>' +
+  $('#tAzu').innerHTML = '<thead><tr><th>Presentación</th><th>Cómo se arma</th><th>Fraccionado o embolsado<br><small>ARS por bolsa de entrada</small></th><th>Envase<br><small>USD por TN</small></th></tr></thead><tbody>' +
     [['bb', 'Big bag', 'Se pasa el azúcar de las bolsas de 50 kg a big bags (trasvase). Envase: la bolsa big bag.'],
      ['p25kg', 'Bolsa 25 kg', 'Se fracciona en bolsas de 25 kg. El precio ya incluye el pallet. Envase: la bolsa, si se cobra aparte.'],
      ['p1kg', 'Paquete 1 kg', 'Se fracciona en paquetes de 1 kg. Envase: el plástico impreso.']]
