@@ -362,7 +362,8 @@ const PRESETS = {
       L(3, 'Flete interno', 350, 'ARS', 'bolsa'),
       L(3, 'Ingreso zona primaria', 35, 'USD', 'unidad'),
       L(3, 'Balanza fiscal', 15, 'USD', 'unidad'),
-      L(3, 'Flete internacional', '', 'USD', 'unidad', { flete: true })
+      // Como en la planilla de costos: el flete terrestre va en "pagaderos afuera", en billete
+      L(3, 'Flete internacional', '', 'USDb', 'unidad', { flete: true })
     ], overrides: {}
   })
 };
