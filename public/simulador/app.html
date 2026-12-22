@@ -935,7 +935,8 @@ function calc() {
   calcObjetivo(); renderCascada(); renderComparar(); renderCotizar(); guardarBorrador();
 }
 function objetivoDefault() { return (T.objetivosPct || {})[S.producto] ?? 7; }
-function objetivoActual() { if (S.objetivoPct == null || S.objetivoPct === '') S.objetivoPct = objetivoDefault(); return num(S.objetivoPct); }
+// El objetivo sigue a Tarifas (por producto), salvo que en la simulación se escriba uno a mano
+function objetivoActual() { if (!S.objetivoManual || S.objetivoPct == null || S.objetivoPct === '') S.objetivoPct = objetivoDefault(); return num(S.objetivoPct); }
 function estadoMargen(m, obj) { return m >= obj ? 'ok' : m >= 0 ? 'warn' : 'bad'; }
 function calcObjetivo() {
   const obj = objetivoActual(), p = precioObjetivo(S, T, obj, 'profit'), est = estadoMargen(R.markup, obj);
@@ -1243,7 +1244,7 @@ document.addEventListener('input', e => {
   if (el.dataset.k) { const v = el.type === 'checkbox' ? el.checked : (el.inputMode === 'decimal' ? num(el.value) : el.value);
     setP(S, el.dataset.k, el.dataset.k === 'merc.grano' ? +v : v);
     if (el.dataset.k === 'merc.planta' || el.dataset.k === 'merc.grano') { const pl = T.plantas[S.merc.planta] || [0, 0]; S.merc.proceso = pl[S.merc.grano ? 1 : 0] || 0; $('[data-k="merc.proceso"]').value = S.merc.proceso; }
-    if (el.dataset.k === 'producto') { S.objetivoPct = objetivoDefault(); sincronizarQDesdeSim(false); pistaCliente(); }
+    if (el.dataset.k === 'producto') { S.objetivoManual = false; S.objetivoPct = objetivoDefault(); sincronizarQDesdeSim(false); pistaCliente(); }
     if (el.dataset.k === 'unidad' || el.dataset.k === 'pallet') ajustarPallet(el.dataset.k);
     if (el.dataset.k === 'producto' || el.dataset.k === 'presentacion') { mostrarPres(); if (S.producto === 'Azúcar') limpiarGastosPres(); }
     if (el.dataset.k === 'precio') { Q.precio = S.precio; cargarFormQ(); }
@@ -1256,7 +1257,7 @@ document.addEventListener('input', e => {
   else if (el.dataset.q) { Q[el.dataset.q] = el.type === 'checkbox' ? el.checked : el.value; if (el.dataset.q === 'cliente') autocompletarCliente(); renderCotizar(); guardarBorrador(); }
   else if (el.dataset.t) { const ks = el.dataset.t.split('.'); const last = ks.pop(); if (!puedeEditar) return; Td ??= clone(T); const o = ks.reduce((a, k) => a[k] ??= (isNaN(+last) ? {} : [0, 0]), Td); o[last] = el.tagName === 'SELECT' ? el.value : num(el.value); estadoTarifas(); }
   else if (el.dataset.tn2) { if (!puedeEditar) return; Td ??= clone(T); Td.ncm[el.dataset.tn2] = el.value; estadoTarifas(); }
-  else if (el.id === 'objV') { S.objetivoPct = num(el.value); calc(); }
+  else if (el.id === 'objV') { S.objetivoManual = el.value.trim() !== ''; S.objetivoPct = S.objetivoManual ? num(el.value) : null; calc(); }
   else if (el.id === 'hBuscar') renderHist();
 });
 document.addEventListener('click', async e => {
