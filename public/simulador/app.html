@@ -340,7 +340,7 @@ const PRESETS = {
     return s;
   },
   azucar: () => ({
-    nombre: 'Azúcar · camión', producto: 'Azúcar', tn: 27.5, pesoBolsa: 25, precio: '', fx: 1529,
+    nombre: 'Azúcar · camión', producto: 'Azúcar', tn: 27.5, pesoBolsa: 50, precio: '', fx: 1529,
     unidad: 'camion', tnUnidad: 27.5, deposito: 'GRUPO PAZ', surveyor: 'Ninguno', provFum: 'ISB', fumigacion: 'Ninguno',
     mantaGel: false, forrado: false, terminal: false, consolidacion: true, precinto: false,
     merc: { tipo: 'procesada', precio: '', moneda: 'ARS', unidad: 'bolsa', kgBolsa: 50, iva: 21,
@@ -349,11 +349,11 @@ const PRESETS = {
       L(1, 'Honorarios despachante', 0.6, 'USD', 'pct'),
       L(1, 'Gastos operativos', 60, 'USD', 'unidad'),
       L(1, 'Fito + certificado', 70, 'USD', 'op'),
-      L(2, 'Fraccionado', 2260, 'ARS', 'bolsa'),
+      L(2, 'Fraccionado', 700, 'ARS', 'bolsa'),
       L(2, 'Bolsas de salida', 0.08, 'USD', 'bolsa'),
       L(2, 'Etiquetado', 50, 'USD', 'unidad'),
       L(2, 'Carga / descarga camión', 0, 'USD', 'bolsa'),
-      L(3, 'Flete interno (300 ARS / bolsa 50 kg)', '', 'ARS', 'tn'),
+      L(3, 'Flete interno', 350, 'ARS', 'bolsa'),
       L(3, 'Ingreso zona primaria', 35, 'USD', 'unidad'),
       L(3, 'Balanza fiscal', 15, 'USD', 'unidad'),
       L(3, 'Flete internacional', '', 'USD', 'unidad', { flete: true })
