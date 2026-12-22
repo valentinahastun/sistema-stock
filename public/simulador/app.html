@@ -289,8 +289,8 @@ const TARIFAS_BASE = {
   terminal: [510, 620],
   // Carga palletizada: un pallet por big bag (USD por pallet). Stretch o sunchado: USD por pallet.
   pallet: { usd: 0, stretch: 0 },
-  // Azúcar por presentación: [fraccionado / trasvase ARS por TN, envase USD por TN]
-  azucarPres: { bb: [14000, 9.6], p25kg: [65000, 0], p1kg: [73000, 15.86] },
+  // Azúcar por presentación: [fraccionado / trasvase ARS por bolsa de 50 kg (× 20 = por TN), envase USD por TN]
+  azucarPres50: { bb: [700, 9.6], p25kg: [3250, 0], p1kg: [3650, 15.86] },
   plantas: { Legucer: [60, 60], Caballero: [60, 55] },
   // Reintegro de exportación por producto (% del precio de venta). Se edita en Tarifas.
   reintegroPct: { Garbanzo: 2.5, 'Poroto Mungo': 2.5, 'Poroto Adzuki': 2.5, 'Poroto Negro': 2.5, 'Poroto Alubia': 2.5, 'Poroto Light': 2.5, 'Poroto Dark': 2.5, 'Poroto Cranberry': 2.5, 'Azúcar': 2.5 },
@@ -448,8 +448,8 @@ function calcular(s, T, precioOverride) {
   } else { const merc = costoMercaderia(s, T); add(2, 'Mercadería', merc.nota, merc.total).merc = true; }
   const PRES = { bb: ['Trasvase a big bag', 'Big bag'], p25kg: ['Fraccionado x25 kg (incluye pallet)', 'Bolsa 25 kg'], p1kg: ['Fraccionado x1 kg', 'Plástico impreso'] };
   if (s.producto === 'Azúcar' && PRES[s.presentacion]) {
-    const [fr, env] = ((T.azucarPres || {})[s.presentacion]) || [0, 0], [nFr, nEnv] = PRES[s.presentacion];
-    add(2, nFr, `ARS ${fmt(+fr || 0, 0)} por TN`, (+fr || 0) / s.fx).merc = true;
+    const [fr, env] = ((T.azucarPres50 || {})[s.presentacion]) || [0, 0], [nFr, nEnv] = PRES[s.presentacion];
+    add(2, nFr, `ARS ${fmt(+fr || 0, 0)} por bolsa de 50 kg × 20 = ARS ${fmt((+fr || 0) * 20, 0)} por TN`, (+fr || 0) * 20 / s.fx).merc = true;
     if (+env) add(2, nEnv, `USD ${fmt(+env, 2)} por TN`, +env).merc = true;
   }
   if (+s.merc.afuera) add(2, 'Compra: monto por afuera', `USD ${fmt(+s.merc.afuera)} billete × ${fmt(fBlue, 4)}`, +s.merc.afuera * fBlue).merc = true;
@@ -1196,8 +1196,8 @@ function renderTarifas() {
     <tr><td>Paquete ISB 20' (5 o más)</td><td>${n('paqueteISB.c20_5mas', V.paqueteISB.c20_5mas)}</td></tr><tr><td>Paquete ISB 40'</td><td>${n('paqueteISB.c40', V.paqueteISB.c40)}</td></tr>
     <tr><td>Ingreso a terminal 20'</td><td>${n('terminal.0', V.terminal[0])}</td></tr><tr><td>Ingreso a terminal 40'</td><td>${n('terminal.1', V.terminal[1])}</td></tr>
     <tr><td>Pallet (USD c/u · uno por big bag)</td><td>${n('pallet.usd', V.pallet?.usd ?? 0)}</td></tr><tr><td>Stretch o sunchado (USD por pallet)</td><td>${n('pallet.stretch', V.pallet?.stretch ?? 0)}</td></tr>` +
-    [['bb', 'Azúcar big bag · trasvase ARS/TN · big bag USD/TN'], ['p25kg', 'Azúcar bolsa 25 kg · fraccionado ARS/TN · bolsa USD/TN'], ['p1kg', 'Azúcar paquete 1 kg · fraccionado ARS/TN · plástico USD/TN']]
-      .map(([k, t]) => `<tr><td>${t}</td><td><div class="row">${n(`azucarPres.${k}.0`, V.azucarPres?.[k]?.[0] ?? 0)}${n(`azucarPres.${k}.1`, V.azucarPres?.[k]?.[1] ?? 0)}</div></td></tr>`).join('') +
+    [['bb', 'Azúcar big bag · trasvase ARS por bolsa de 50 kg · big bag USD/TN'], ['p25kg', 'Azúcar bolsa 25 kg · fraccionado ARS por bolsa de 50 kg · bolsa USD/TN'], ['p1kg', 'Azúcar paquete 1 kg · fraccionado ARS por bolsa de 50 kg · plástico USD/TN']]
+      .map(([k, t]) => `<tr><td>${t}</td><td><div class="row">${n(`azucarPres50.${k}.0`, V.azucarPres50?.[k]?.[0] ?? 0)}${n(`azucarPres50.${k}.1`, V.azucarPres50?.[k]?.[1] ?? 0)}</div></td></tr>`).join('') +
     Object.entries(V.plantas).map(([p, v]) => `<tr><td>Planta ${esc(p)} · cualquier grano / alubia-garbanzo (USD/TN)</td><td><div class="row">${n(`plantas.${p}.0`, v[0])}${n(`plantas.${p}.1`, v[1])}</div></td></tr>`).join('') + '</tbody>';
   $('#tObj').innerHTML = '<thead><tr><th>Producto</th><th>Profit objetivo %</th><th>Reintegro expo %</th></tr></thead><tbody>' + Object.entries(V.objetivosPct || {}).map(([p, v]) => `<tr><td>${esc(p)}</td><td>${n(`objetivosPct.${p}`, v)} %</td><td>${n(`reintegroPct.${p}`, V.reintegroPct?.[p] ?? 2.5)} %</td></tr>`).join('') + '</tbody>';
   $('#tNcm').innerHTML = '<tbody>' + Object.entries(V.ncm).map(([p, v]) => `<tr><td>${esc(p)}</td><td><input data-tn2="${esc(p)}" value="${esc(v)}" style="max-width:220px"${ro}></td></tr>`).join('') + '</tbody>';
