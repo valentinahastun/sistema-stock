@@ -109,7 +109,7 @@ input:disabled,select:disabled{opacity:.75;cursor:not-allowed}
 <div class="row" style="margin-bottom:14px">
  <label style="flex:2 1 260px">Nombre de la simulación<input type="text" autocomplete="off" data-k="titulo" id="inTitulo" placeholder="Ej: Alubia Argelia AGT 980"></label>
  <label style="flex:1 1 220px">Plantilla
-  <select id="preset"><option value="bsas">Legumbres · Puerto Bs As</option><option value="chile">Legumbres · Chile</option><option value="azucar">Azúcar · camión</option></select></label>
+  <select id="preset"><option value="bsas">Legumbres · Puerto Bs As - Rosario</option><option value="chile">Legumbres · Chile</option><option value="azucar">Azúcar · camión</option></select></label>
  <button class="btn o" id="bPreset" style="align-self:flex-end">Nueva simulación</button>
  <button class="btn" id="bGuardar" style="align-self:flex-end">Guardar simulación</button>
 </div>
@@ -318,7 +318,7 @@ function L(grupo, concepto, valor, moneda, base, extra) { return Object.assign({
 
 const PRESETS = {
   bsas: () => ({
-    nombre: 'Legumbres · Puerto Bs As', producto: '', tn: 24, pesoBolsa: 25, precio: '', fx: 1516,
+    nombre: 'Legumbres · Puerto Bs As - Rosario', producto: '', tn: 24, pesoBolsa: 25, precio: '', fx: 1516,
     unidad: 'c20', tnUnidad: 24, deposito: 'CENSER', surveyor: 'ISB', provFum: 'ISB', fumigacion: 'Fosfuro',
     mantaGel: false, forrado: true, terminal: true, consolidacion: true, precinto: true,
     merc: { tipo: 'procesada', precio: '', moneda: 'USD', unidad: 'tn', kgBolsa: 25, iva: 0,
@@ -332,7 +332,7 @@ const PRESETS = {
       L(1, 'CO + Fito (variable)', 300, 'ARS', 'tn'),
       L(1, 'Scanner', 6000, 'ARS', 'unidad'),
       L(2, 'Comisión de compra', 10, 'USD', 'tn'),
-      L(2, 'Flete planta → Bs As', '', 'ARS', 'tn'),
+      L(2, 'Flete planta → Bs As / Rosario', '', 'ARS', 'tn'),
       L(2, 'Impresión de etiquetas', 18.5, 'ARS', 'bolsa'),
       L(2, 'Etiquetado', 20, 'ARS', 'bolsa'),
       L(3, 'Envío de documentos', 100000, 'ARS', 'op'),
@@ -352,7 +352,7 @@ const PRESETS = {
       deposito: 'CONTROL UNION', surveyor: 'TUCUMAN', jornadas: 1, provFum: 'BIOFIX', fumigacion: 'Fosfuro', forrado: true,
       terminal: false, overrides: {} });
     const set = (c, v) => { s.lineas.find(l => l.concepto === c).valor = v; };
-    set('Flete planta → Bs As', ''); set('Scanner', 0); set('Comisión broker', 0);
+    set('Flete planta → Bs As / Rosario', ''); set('Scanner', 0); set('Comisión broker', 0);
     set('Gastos locales marítima', 0); set('Flete marítimo', ''); s.lineas.find(l => l.flete).concepto = 'Flete internacional'; set('Gastos BL marítima', 0);
     return s;
   },
@@ -885,7 +885,7 @@ function renderOvr() {
   const items = [['consolidacion', 'Consolidación'], ['precinto', 'Precintado'], ['paquete', 'Paquete ISB'], ['surveyor', 'Surveyor'], ['fumigacion', 'Fumigación'], ['forrado', 'Forrado'], ['manta', 'Manta gel'], ['terminal', 'Terminal']];
   $('#ovr').innerHTML = items.map(([k, n]) => `<label>${n}<input type="text" inputmode="decimal" autocomplete="off" data-o="${k}" value="${esc(S.overrides?.[k] ?? '')}" placeholder="tabla"></label>`).join('');
 }
-const RAPIDOS = [['Flete marítimo', l => l.flete], ['Flete planta → Bs As', l => /flete (planta|del campo|interno)/i.test(l.concepto)],
+const RAPIDOS = [['Flete marítimo', l => l.flete], ['Flete planta → Bs As / Rosario', l => /flete (planta|del campo|interno)/i.test(l.concepto)],
   ['Gastos locales marítima', l => /gastos locales/i.test(l.concepto)], ['Gastos BL', l => /\bBL\b/.test(l.concepto)]];
 function renderRapidos() {
   const usados = new Set();
