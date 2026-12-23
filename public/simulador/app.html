@@ -280,9 +280,8 @@ const TARIFAS_BASE = {
     // Rosario. Cotización R1 (12/09/2026): pack bolsas 25/50 USD 420 por cnt, big bag USD 380, granel 400;
     // habilitación de aduana USD 9 por cnt; palletizado USD 10 por pallet; round trip ARS 400.000 por cnt (lo factura el transporte)
     // Si se palletiza en Portar: pallet USD 7 + palletizado USD 10 por pallet. En Bs As el round trip ya va en la consolidación.
-    // Terminal por la que sale Portar (TPR Rosario, por cnt): 40' = entrega vacío 115 + recepción lleno 300 + PBIP 61 + control aduana 52 = 528;
-    // 20' estimado 20% menos (422,40) hasta tener el valor real.
-    PORTAR: { moneda: 'USD', c20: 420, c40: 420, camion: 0, precinto: 0, bb: 380, habilitacion: 9, palletDep: 7, palletizado: 10, roundTripARS: 400000, terminal20: 422.4, terminal40: 528, terminalNombre: 'TPR' }
+    // Sale por la terminal TPR (Rosario): el ingreso a terminal lo cobra TPR, no Portar (ver "terminales")
+    PORTAR: { moneda: 'USD', c20: 420, c40: 420, camion: 0, precinto: 0, bb: 380, habilitacion: 9, palletDep: 7, palletizado: 10, roundTripARS: 400000, terminal: 'TPR Rosario' }
   },
   surveyor: {
     'Peso + Calidad': { ISB: [150, 180], OPERAGRO: [70, 70], BIOFIX: [0, 0] },
@@ -294,7 +293,10 @@ const TARIFAS_BASE = {
   paqueteISB: { c20_1a4: 200, c20_5mas: 165, c40: 330 },
   // Surveyor en Tucumán: USD por jornada de carga, sin importar cuántos contenedores
   surveyorJornada: { TUCUMAN: 450 },
-  terminal: [510, 620],
+  terminal: [510, 620],   // Ingreso a terminal Bs As [20', 40']
+  // Otras terminales [20', 40']. TPR Rosario 40': entrega vacío 115 + recepción lleno 300 + PBIP 61 + control aduana 52 = 528;
+  // 20' estimado 20% menos (422,40) hasta tener el valor real.
+  terminales: { 'TPR Rosario': [422.4, 528] },
   // Carga palletizada: un pallet por big bag. Precio en ARS (+ USD si hubiera). Stretch o sunchado: USD por pallet.
   pallet: { ars: 18500, usd: 0, stretch: 0 },
   // Azúcar por presentación: [fraccionado / trasvase ARS por bolsa de 50 kg (× 20 = por TN), envase USD por TN]
@@ -457,9 +459,10 @@ function calcular(s, T, precioOverride) {
       : `${n} big bags de ${fmt(kg, 0)} kg · falta cargar el costo del pallet en Tarifas`, n * cu / tn);
   }
   if (s.terminal && s.unidad !== 'camion') {
-    // Si el depósito sale por otra terminal (ej. Portar → TPR Rosario), usa la tarifa de esa terminal
-    const tp = dep && +dep[iu ? 'terminal40' : 'terminal20'], vt = tp || T.terminal[iu];
-    add(0, 'Ingreso a terminal', `${tp ? (dep.terminalNombre || s.deposito) + ' ' : ''}${uLabel} · USD ${fmt(vt, 2)} × ${unidades}`, porUnidad(vt), 'terminal');
+    // Cada depósito sale por una terminal (Bs As salvo que se indique otra, ej. Portar → TPR Rosario)
+    const tn_ = dep && dep.terminal && (T.terminales || {})[dep.terminal] ? dep.terminal : 'Bs As';
+    const vt = tn_ === 'Bs As' ? T.terminal[iu] : +T.terminales[tn_][iu] || 0;
+    add(0, 'Ingreso a terminal', `${tn_} ${uLabel} · USD ${fmt(vt, 2)} × ${unidades}`, porUnidad(vt), 'terminal');
   }
 
  
@@ -1227,15 +1230,16 @@ let Td = null, tMeta = null, puedeEditar = true, USER = null;
 function renderTarifas() {
   const V = Td || T, ro = puedeEditar ? '' : ' disabled';
   const n = (path, v) => `<input type="text" inputmode="decimal" autocomplete="off" data-t="${path}" value="${esc(v)}"${ro}>`;
-  $('#tDep').innerHTML = '<thead><tr><th>Depósito</th><th>Moneda</th><th class="num">Consolidación 20\'</th><th class="num">Consolidación 40\'</th><th class="num">Consolidación camión</th><th class="num">Precintado ARS/u</th><th class="num">Big bag (por cnt)</th><th class="num">Habilitación USD/cnt</th><th class="num">Pallet del depósito USD</th><th class="num">Palletizado USD/pallet</th><th class="num">Round trip ARS/cnt</th><th class="num">Terminal 20\' USD (si es otra)</th><th class="num">Terminal 40\' USD (si es otra)</th></tr></thead><tbody>' +
+  $('#tDep').innerHTML = '<thead><tr><th>Depósito</th><th>Moneda</th><th class="num">Consolidación 20\'</th><th class="num">Consolidación 40\'</th><th class="num">Consolidación camión</th><th class="num">Precintado ARS/u</th><th class="num">Big bag (por cnt)</th><th class="num">Habilitación USD/cnt</th><th class="num">Pallet del depósito USD</th><th class="num">Palletizado USD/pallet</th><th class="num">Round trip ARS/cnt</th><th>Sale por terminal</th></tr></thead><tbody>' +
     Object.entries(V.deposito).map(([k, d]) => `<tr><td>${esc(k)}</td><td><select data-t="deposito.${k}.moneda"${ro}><option${d.moneda === 'USD' ? ' selected' : ''}>USD</option><option${d.moneda === 'ARS' ? ' selected' : ''}>ARS</option></select></td>
-      <td>${n(`deposito.${k}.c20`, d.c20)}</td><td>${n(`deposito.${k}.c40`, d.c40)}</td><td>${n(`deposito.${k}.camion`, d.camion)}</td><td>${n(`deposito.${k}.precinto`, d.precinto)}</td><td>${n(`deposito.${k}.bb`, d.bb ?? 0)}</td><td>${n(`deposito.${k}.habilitacion`, d.habilitacion ?? 0)}</td><td>${n(`deposito.${k}.palletDep`, d.palletDep ?? 0)}</td><td>${n(`deposito.${k}.palletizado`, d.palletizado ?? 0)}</td><td>${n(`deposito.${k}.roundTripARS`, d.roundTripARS ?? 0)}</td><td>${n(`deposito.${k}.terminal20`, d.terminal20 ?? 0)}</td><td>${n(`deposito.${k}.terminal40`, d.terminal40 ?? 0)}</td></tr>`).join('') + '</tbody>';
+      <td>${n(`deposito.${k}.c20`, d.c20)}</td><td>${n(`deposito.${k}.c40`, d.c40)}</td><td>${n(`deposito.${k}.camion`, d.camion)}</td><td>${n(`deposito.${k}.precinto`, d.precinto)}</td><td>${n(`deposito.${k}.bb`, d.bb ?? 0)}</td><td>${n(`deposito.${k}.habilitacion`, d.habilitacion ?? 0)}</td><td>${n(`deposito.${k}.palletDep`, d.palletDep ?? 0)}</td><td>${n(`deposito.${k}.palletizado`, d.palletizado ?? 0)}</td><td>${n(`deposito.${k}.roundTripARS`, d.roundTripARS ?? 0)}</td><td><select data-t="deposito.${k}.terminal"${ro}>${['Bs As', ...Object.keys(V.terminales || {})].map(t => `<option${(d.terminal || 'Bs As') === t ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></td></tr>`).join('') + '</tbody>';
   const provs = ['ISB', 'OPERAGRO', 'BIOFIX'];
   $('#tSurv').innerHTML = '<thead><tr><th>Servicio</th>' + provs.map(p => `<th>${p} 20'</th><th>${p} 40'</th>`).join('') + '</tr></thead><tbody>' +
     Object.entries(V.surveyor).map(([s, o]) => `<tr><td>${esc(s)}</td>` + provs.map(p => `<td>${n(`surveyor.${s}.${p}.0`, o[p]?.[0] ?? 0)}</td><td>${n(`surveyor.${s}.${p}.1`, o[p]?.[1] ?? 0)}</td>`).join('') + '</tr>').join('') + '</tbody>';
   $('#tOtros').innerHTML = `<tbody><tr><td>Paquete ISB 20' (1 a 4 cont.)</td><td>${n('paqueteISB.c20_1a4', V.paqueteISB.c20_1a4)}</td></tr>
     <tr><td>Paquete ISB 20' (5 o más)</td><td>${n('paqueteISB.c20_5mas', V.paqueteISB.c20_5mas)}</td></tr><tr><td>Paquete ISB 40'</td><td>${n('paqueteISB.c40', V.paqueteISB.c40)}</td></tr>
-    <tr><td>Ingreso a terminal 20'</td><td>${n('terminal.0', V.terminal[0])}</td></tr><tr><td>Ingreso a terminal 40'</td><td>${n('terminal.1', V.terminal[1])}</td></tr>
+    <tr><td>Ingreso a terminal Bs As 20'</td><td>${n('terminal.0', V.terminal[0])}</td></tr><tr><td>Ingreso a terminal Bs As 40'</td><td>${n('terminal.1', V.terminal[1])}</td></tr>
+    ${Object.entries(V.terminales || {}).map(([t, v]) => `<tr><td>Ingreso a terminal ${esc(t)} 20'</td><td>${n(`terminales.${t}.0`, v[0])}</td></tr><tr><td>Ingreso a terminal ${esc(t)} 40'</td><td>${n(`terminales.${t}.1`, v[1])}</td></tr>`).join('')}
     <tr><td>Pallet (ARS c/u · uno por big bag)</td><td>${n('pallet.ars', V.pallet?.ars ?? 0)}</td></tr><tr><td>Pallet, parte en USD (si hubiera)</td><td>${n('pallet.usd', V.pallet?.usd ?? 0)}</td></tr><tr><td>Stretch o sunchado (USD por pallet)</td><td>${n('pallet.stretch', V.pallet?.stretch ?? 0)}</td></tr>` +
     Object.entries(V.plantas).map(([p, v]) => `<tr><td>Planta ${esc(p)} · cualquier grano / alubia-garbanzo (USD/TN)</td><td><div class="row">${n(`plantas.${p}.0`, v[0])}${n(`plantas.${p}.1`, v[1])}</div></td></tr>`).join('') + '</tbody>';
   $('#tAzu').innerHTML = '<thead><tr><th>Presentación</th><th>Cómo se arma</th><th>Fraccionado o embolsado<br><small>ARS por bolsa de entrada</small></th><th>Envase<br><small>USD por TN</small></th></tr></thead><tbody>' +
