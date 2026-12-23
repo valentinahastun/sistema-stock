@@ -280,7 +280,9 @@ const TARIFAS_BASE = {
     // Rosario. Cotización R1 (12/09/2026): pack bolsas 25/50 USD 420 por cnt, big bag USD 380, granel 400;
     // habilitación de aduana USD 9 por cnt; palletizado USD 10 por pallet; round trip ARS 400.000 por cnt (lo factura el transporte)
     // Si se palletiza en Portar: pallet USD 7 + palletizado USD 10 por pallet. En Bs As el round trip ya va en la consolidación.
-    PORTAR: { moneda: 'USD', c20: 420, c40: 420, camion: 0, precinto: 0, bb: 380, habilitacion: 9, palletDep: 7, palletizado: 10, roundTripARS: 400000 }
+    // Terminal propia (TPR Rosario, por cnt): 40' = entrega vacío 115 + recepción lleno 300 + PBIP 61 + control aduana 52 = 528;
+    // 20' estimado 20% menos (422,40) hasta tener el valor real.
+    PORTAR: { moneda: 'USD', c20: 420, c40: 420, camion: 0, precinto: 0, bb: 380, habilitacion: 9, palletDep: 7, palletizado: 10, roundTripARS: 400000, terminal20: 422.4, terminal40: 528, terminalNombre: 'TPR' }
   },
   surveyor: {
     'Peso + Calidad': { ISB: [150, 180], OPERAGRO: [70, 70], BIOFIX: [0, 0] },
@@ -454,7 +456,11 @@ function calcular(s, T, precioOverride) {
     add(0, 'Pallets', cu ? `${n} big bags de ${fmt(kg, 0)} kg · USD ${fmt(cu, 2)} por pallet (pallet ${+P.ars ? `ARS ${fmt(+P.ars, 0)} = USD ${fmt(pal, 2)}` : fmt(pal, 2)}${+P.stretch ? ` + stretch/sunchado ${fmt(+P.stretch, 2)}` : ''})`
       : `${n} big bags de ${fmt(kg, 0)} kg · falta cargar el costo del pallet en Tarifas`, n * cu / tn);
   }
-  if (s.terminal && s.unidad !== 'camion') add(0, 'Ingreso a terminal', `${uLabel} · USD ${fmt(T.terminal[iu], 0)} × ${unidades}`, porUnidad(T.terminal[iu]), 'terminal');
+  if (s.terminal && s.unidad !== 'camion') {
+    // Si el depósito sale por otra terminal (ej. Portar → TPR Rosario), usa la tarifa de esa terminal
+    const tp = dep && +dep[iu ? 'terminal40' : 'terminal20'], vt = tp || T.terminal[iu];
+    add(0, 'Ingreso a terminal', `${tp ? (dep.terminalNombre || s.deposito) + ' ' : ''}${uLabel} · USD ${fmt(vt, 2)} × ${unidades}`, porUnidad(vt), 'terminal');
+  }
 
  
   if (s.merc.tipo === 'natural') {
@@ -1221,9 +1227,9 @@ let Td = null, tMeta = null, puedeEditar = true, USER = null;
 function renderTarifas() {
   const V = Td || T, ro = puedeEditar ? '' : ' disabled';
   const n = (path, v) => `<input type="text" inputmode="decimal" autocomplete="off" data-t="${path}" value="${esc(v)}"${ro}>`;
-  $('#tDep').innerHTML = '<thead><tr><th>Depósito</th><th>Moneda</th><th class="num">Consolidación 20\'</th><th class="num">Consolidación 40\'</th><th class="num">Camión</th><th class="num">Precintado ARS/u</th><th class="num">Big bag (por cnt)</th><th class="num">Habilitación USD/cnt</th><th class="num">Pallet del depósito USD</th><th class="num">Palletizado USD/pallet</th><th class="num">Round trip ARS/cnt</th></tr></thead><tbody>' +
+  $('#tDep').innerHTML = '<thead><tr><th>Depósito</th><th>Moneda</th><th class="num">Consolidación 20\'</th><th class="num">Consolidación 40\'</th><th class="num">Camión</th><th class="num">Precintado ARS/u</th><th class="num">Big bag (por cnt)</th><th class="num">Habilitación USD/cnt</th><th class="num">Pallet del depósito USD</th><th class="num">Palletizado USD/pallet</th><th class="num">Round trip ARS/cnt</th><th class="num">Terminal 20\' USD (si es otra)</th><th class="num">Terminal 40\' USD (si es otra)</th></tr></thead><tbody>' +
     Object.entries(V.deposito).map(([k, d]) => `<tr><td>${esc(k)}</td><td><select data-t="deposito.${k}.moneda"${ro}><option${d.moneda === 'USD' ? ' selected' : ''}>USD</option><option${d.moneda === 'ARS' ? ' selected' : ''}>ARS</option></select></td>
-      <td>${n(`deposito.${k}.c20`, d.c20)}</td><td>${n(`deposito.${k}.c40`, d.c40)}</td><td>${n(`deposito.${k}.camion`, d.camion)}</td><td>${n(`deposito.${k}.precinto`, d.precinto)}</td><td>${n(`deposito.${k}.bb`, d.bb ?? 0)}</td><td>${n(`deposito.${k}.habilitacion`, d.habilitacion ?? 0)}</td><td>${n(`deposito.${k}.palletDep`, d.palletDep ?? 0)}</td><td>${n(`deposito.${k}.palletizado`, d.palletizado ?? 0)}</td><td>${n(`deposito.${k}.roundTripARS`, d.roundTripARS ?? 0)}</td></tr>`).join('') + '</tbody>';
+      <td>${n(`deposito.${k}.c20`, d.c20)}</td><td>${n(`deposito.${k}.c40`, d.c40)}</td><td>${n(`deposito.${k}.camion`, d.camion)}</td><td>${n(`deposito.${k}.precinto`, d.precinto)}</td><td>${n(`deposito.${k}.bb`, d.bb ?? 0)}</td><td>${n(`deposito.${k}.habilitacion`, d.habilitacion ?? 0)}</td><td>${n(`deposito.${k}.palletDep`, d.palletDep ?? 0)}</td><td>${n(`deposito.${k}.palletizado`, d.palletizado ?? 0)}</td><td>${n(`deposito.${k}.roundTripARS`, d.roundTripARS ?? 0)}</td><td>${n(`deposito.${k}.terminal20`, d.terminal20 ?? 0)}</td><td>${n(`deposito.${k}.terminal40`, d.terminal40 ?? 0)}</td></tr>`).join('') + '</tbody>';
   const provs = ['ISB', 'OPERAGRO', 'BIOFIX'];
   $('#tSurv').innerHTML = '<thead><tr><th>Servicio</th>' + provs.map(p => `<th>${p} 20'</th><th>${p} 40'</th>`).join('') + '</tr></thead><tbody>' +
     Object.entries(V.surveyor).map(([s, o]) => `<tr><td>${esc(s)}</td>` + provs.map(p => `<td>${n(`surveyor.${s}.${p}.0`, o[p]?.[0] ?? 0)}</td><td>${n(`surveyor.${s}.${p}.1`, o[p]?.[1] ?? 0)}</td>`).join('') + '</tr>').join('') + '</tbody>';
