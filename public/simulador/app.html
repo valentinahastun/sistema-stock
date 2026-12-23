@@ -294,7 +294,8 @@ const TARIFAS_BASE = {
   azucarPres50: { bb: [700, 9.6], p25kg: [3250, 0], p1kg: [3650, 15.86] },
   plantas: { Legucer: [60, 60], Caballero: [60, 55] },
   // Reintegro de exportación por producto (% del precio de venta). Se edita en Tarifas.
-  reintegroPct: { Garbanzo: 2.5, 'Poroto Mungo': 2.5, 'Poroto Adzuki': 2.5, 'Poroto Negro': 2.5, 'Poroto Alubia': 2.5, 'Poroto Light': 2.5, 'Poroto Dark': 2.5, 'Poroto Cranberry': 2.5, 'Azúcar': 2.5 },
+  // Por ahora solo azúcar; granos en 0 hasta definir sus porcentajes.
+  reintegroPctV2: { Garbanzo: 0, 'Poroto Mungo': 0, 'Poroto Adzuki': 0, 'Poroto Negro': 0, 'Poroto Alubia': 0, 'Poroto Light': 0, 'Poroto Dark': 0, 'Poroto Cranberry': 0, 'Azúcar': 2.5 },
   objetivosPct: { Garbanzo: 7, 'Poroto Mungo': 7, 'Poroto Adzuki': 7, 'Poroto Negro': 7, 'Poroto Alubia': 7, 'Poroto Light': 7, 'Poroto Dark': 7, 'Poroto Cranberry': 7, 'Azúcar': 7 },
   ncm: {
     Garbanzo: '0713.20.90', 'Poroto Mungo': '0713.31.90.900N', 'Poroto Adzuki': '0713.32.90.100G',
@@ -469,7 +470,7 @@ function calcular(s, T, precioOverride) {
   const extraBillete = (+s.cobroBillete || 0) * (fBlue - 1);
   const margenTN = precio + extraBillete - costoTN;
   // Reintegro de exportación: % del precio de venta. Se muestra aparte del margen operativo.
-  const reintDef = (T.reintegroPct || {})[s.producto] ?? 2.5;
+  const reintDef = (T.reintegroPctV2 || {})[s.producto] ?? 0;
   const reintegroPct = s.reintegroPct == null || s.reintegroPct === '' ? reintDef : +s.reintegroPct || 0;
   const reintegroTN = precio * reintegroPct / 100;
   const grupos = GRUPOS.map((g, i) => ({ nombre: g, porTN: filas.filter(f => f.grupo === i).reduce((a, f) => a + f.porTN, 0) }));
@@ -904,7 +905,9 @@ function calc() {
   $('#rFob').textContent = f2(R.costoFOB);
   $('#rFobbing').textContent = f2(R.fobbing);
   $('#rReintK').textContent = `Reintegro expo (${fmt(R.reintegroPct, 1)}%)`;
-  { const e = $('[data-k=reintegroPct]'); if (e) e.placeholder = `${fmt((T.reintegroPct || {})[S.producto] ?? 2.5, 1)} (Tarifas)`; }
+  // Sin reintegro (granos, por ahora): no se muestran sus cuadros
+  $('#rReint').parentElement.hidden = $('#rConReint').parentElement.hidden = !R.reintegroPct;
+  { const e = $('[data-k=reintegroPct]'); if (e) e.placeholder = `${fmt((T.reintegroPctV2 || {})[S.producto] ?? 0, 1)} (Tarifas)`; }
   const chico = t => `<br><small style="font-size:12px;font-weight:500;opacity:.75">${t}</small>`;
   $('#rReint').innerHTML = `${f2(R.reintegroTN)}/TN` + chico(`USD ${f0(R.reintegro)} en la operación`);
   $('#rConReint').innerHTML = `${f2(R.margenConReintegroTN)}/TN` + chico(`USD ${f0(R.profitConReintegro)} · ${f2(R.markupConReintegro)}% s/ costo`);
@@ -925,8 +928,8 @@ function calc() {
   });
   h += `<tr class="tot"><td>Costo total</td><td></td><td class="num">${f2(R.costoTN)}</td><td class="num">${f2(R.costoTotal)}</td><td class="num">100%</td></tr>
     <tr class="tot"><td>Margen</td><td></td><td class="num${neg ? ' neg' : ''}">${f2(R.margenTN)}</td><td class="num${neg ? ' neg' : ''}">${f2(R.profit)}</td><td class="num">${f2(R.margenPct)}% s/ venta</td></tr>
-    <tr><td>Reintegro de exportación</td><td><small>${fmt(R.reintegroPct, 1)}% × precio de venta ${f2(R.precio)}</small></td><td class="num">${f2(R.reintegroTN)}</td><td class="num">${f2(R.reintegro)}</td><td></td></tr>
-    <tr class="tot"><td>Margen con reintegro</td><td></td><td class="num${R.margenConReintegroTN < 0 ? ' neg' : ''}">${f2(R.margenConReintegroTN)}</td><td class="num${R.margenConReintegroTN < 0 ? ' neg' : ''}">${f2(R.profitConReintegro)}</td><td class="num">${f2(R.markupConReintegro)}% s/ costo</td></tr></tbody>`;
+    ${!R.reintegroPct ? '' : `<tr><td>Reintegro de exportación</td><td><small>${fmt(R.reintegroPct, 1)}% × precio de venta ${f2(R.precio)}</small></td><td class="num">${f2(R.reintegroTN)}</td><td class="num">${f2(R.reintegro)}</td><td></td></tr>
+    <tr class="tot"><td>Margen con reintegro</td><td></td><td class="num${R.margenConReintegroTN < 0 ? ' neg' : ''}">${f2(R.margenConReintegroTN)}</td><td class="num${R.margenConReintegroTN < 0 ? ' neg' : ''}">${f2(R.profitConReintegro)}</td><td class="num">${f2(R.markupConReintegro)}% s/ costo</td></tr>`}</tbody>`;
   $('#tDet').innerHTML = h;
   $$('[data-tn]').forEach(el => { const f = R.filas.find(x => x.lid === el.dataset.tn); el.textContent = f ? `= ${f2(f.porTN)} USD/TN` : ''; });
   $$('[data-qtn]').forEach(el => { const f = R.filas.find(x => x.lid === el.dataset.qtn); el.textContent = f ? `= ${f2(f.porTN)} USD/TN` : ''; });
@@ -1203,7 +1206,7 @@ function renderTarifas() {
      ['p25kg', 'Bolsa 25 kg', 'Se fracciona en bolsas de 25 kg. El precio ya incluye el pallet. Envase: la bolsa, si se cobra aparte.'],
      ['p1kg', 'Paquete 1 kg', 'Se fracciona en paquetes de 1 kg. Envase: el plástico impreso.']]
       .map(([k, nom, txt]) => `<tr><td><b>${nom}</b></td><td><small>${txt}</small></td><td>${n(`azucarPres50.${k}.0`, V.azucarPres50?.[k]?.[0] ?? 0)}</td><td>${n(`azucarPres50.${k}.1`, V.azucarPres50?.[k]?.[1] ?? 0)}</td></tr>`).join('') + '</tbody>';
-  $('#tObj').innerHTML = '<thead><tr><th>Producto</th><th>Profit objetivo %</th><th>Reintegro expo %</th></tr></thead><tbody>' + Object.entries(V.objetivosPct || {}).map(([p, v]) => `<tr><td>${esc(p)}</td><td>${n(`objetivosPct.${p}`, v)} %</td><td>${n(`reintegroPct.${p}`, V.reintegroPct?.[p] ?? 2.5)} %</td></tr>`).join('') + '</tbody>';
+  $('#tObj').innerHTML = '<thead><tr><th>Producto</th><th>Profit objetivo %</th><th>Reintegro expo %</th></tr></thead><tbody>' + Object.entries(V.objetivosPct || {}).map(([p, v]) => `<tr><td>${esc(p)}</td><td>${n(`objetivosPct.${p}`, v)} %</td><td>${n(`reintegroPctV2.${p}`, V.reintegroPctV2?.[p] ?? 0)} %</td></tr>`).join('') + '</tbody>';
   $('#tNcm').innerHTML = '<tbody>' + Object.entries(V.ncm).map(([p, v]) => `<tr><td>${esc(p)}</td><td><input data-tn2="${esc(p)}" value="${esc(v)}" style="max-width:220px"${ro}></td></tr>`).join('') + '</tbody>';
   $('#selProd').innerHTML = '<option value="">Elegí el producto…</option>' + Object.keys(T.ncm).map(p => `<option>${esc(p)}</option>`).join('');
   $('#selPlanta').innerHTML = Object.keys(T.plantas).map(p => `<option>${esc(p)}</option>`).join('');
