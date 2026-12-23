@@ -813,6 +813,11 @@ async function cargarTC(aplicar) {
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 2600); }
 function getP(o, p) { return p.split('.').reduce((a, k) => a?.[k], o); }
 function setP(o, p, v) { const ks = p.split('.'); const last = ks.pop(); ks.reduce((a, k) => a[k], o)[last] = v; }
+// Diálogo con dos opciones con nombre (true = la primera, false = la segunda, null = cerrar)
+function pedirOpcion(txt, a, b) { return new Promise(res => { const ok = $('#dlgOk'), no = $('#dlgNo'), oa = ok.textContent, ob = no.textContent;
+  const fin = v => { $('#dlg').classList.remove('on'); ok.textContent = oa; no.textContent = ob; res(v); };
+  $('#dlgT').textContent = txt; ok.textContent = a; no.textContent = b; $('#dlg').classList.add('on');
+  ok.onclick = () => fin(true); no.onclick = () => fin(false); }); }
 function pedirConfirmacion(txt) { return new Promise(res => { $('#dlgT').textContent = txt; $('#dlg').classList.add('on');
   $('#dlgOk').onclick = () => { $('#dlg').classList.remove('on'); res(true); }; $('#dlgNo').onclick = () => { $('#dlg').classList.remove('on'); res(false); }; }); }
 
@@ -1153,6 +1158,18 @@ async function guardar(silencioso) {
     if (silencioso) S.titulo = [S.producto, Q.cliente].filter(Boolean).join(' · ') || 'Sin nombre';
     else { ir('simular'); $('#inTitulo').focus(); toast('Ponele un nombre a la simulación para guardarla'); return; }
     $('#inTitulo').value = S.titulo;
+  }
+  // No pisar una simulación guardada sin querer: si cambió el nombre se guarda como nueva;
+  // si es la misma pero con cambios, se pregunta.
+  const prev = actualId && HIST.find(h => h.id === actualId);
+  if (prev) {
+    const nomPrev = (prev.resumen?.nombre || prev.S?.titulo || '').trim();
+    const cambio = JSON.stringify(prev.S) !== JSON.stringify(S) || JSON.stringify(prev.Q) !== JSON.stringify(Q);
+    if (nomPrev !== S.titulo) { actualId = null; if (!silencioso) toast(`Cambiaste el nombre: se guarda como simulación nueva y «${nomPrev}» queda como estaba`); }
+    else if (cambio && !silencioso) {
+      const reemplazar = await pedirOpcion(`«${nomPrev}» ya está guardada (${new Date(prev.fecha).toLocaleDateString('es-AR')}). ¿La reemplazás con estos cambios o guardás esto como una simulación nueva?`, 'Reemplazar', 'Guardar como nueva');
+      if (!reemplazar) { actualId = null; S.titulo = nomPrev + ' (copia)'; $('#inTitulo').value = S.titulo; }
+    }
   }
   if (!actualId) actualId = 'sim_' + Date.now();
   const item = { id: actualId, fecha: new Date().toISOString(), S: clone(S), Q: clone(Q),
