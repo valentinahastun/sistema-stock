@@ -288,8 +288,8 @@ const TARIFAS_BASE = {
   // Surveyor en Tucumán: USD por jornada de carga, sin importar cuántos contenedores
   surveyorJornada: { TUCUMAN: 450 },
   terminal: [510, 620],
-  // Carga palletizada: un pallet por big bag (USD por pallet). Stretch o sunchado: USD por pallet.
-  pallet: { usd: 0, stretch: 0 },
+  // Carga palletizada: un pallet por big bag. Precio en ARS (+ USD si hubiera). Stretch o sunchado: USD por pallet.
+  pallet: { ars: 18500, usd: 0, stretch: 0 },
   // Azúcar por presentación: [fraccionado / trasvase ARS por bolsa de 50 kg (× 20 = por TN), envase USD por TN]
   azucarPres50: { bb: [700, 9.6], p25kg: [3250, 0], p1kg: [3650, 15.86] },
   plantas: { Legucer: [60, 60], Caballero: [60, 55] },
@@ -436,9 +436,9 @@ function calcular(s, T, precioOverride) {
   }
   if (s.mantaGel) add(0, 'Manta gel', `${s.provFum} ${uLabel} · USD ${fmt(sv('Manta Gel', s.provFum), 0)} × ${unidades}`, porUnidad(sv('Manta Gel', s.provFum)), 'manta');
   if (s.pallet && s.unidad !== 'camion') {
-    const kg = +s.pallet || 1000, P = T.pallet || {}, cu = (+P.usd || 0) + (+P.stretch || 0);
+    const kg = +s.pallet || 1000, P = T.pallet || {}, pal = (+P.ars || 0) / s.fx + (+P.usd || 0), cu = pal + (+P.stretch || 0);
     const n = Math.ceil(tn * 1000 / kg - 1e-9);
-    add(0, 'Pallets', cu ? `${n} big bags de ${fmt(kg, 0)} kg · USD ${fmt(cu, 2)} por pallet (pallet ${fmt(+P.usd || 0, 2)} + stretch/sunchado ${fmt(+P.stretch || 0, 2)})`
+    add(0, 'Pallets', cu ? `${n} big bags de ${fmt(kg, 0)} kg · USD ${fmt(cu, 2)} por pallet (pallet ${+P.ars ? `ARS ${fmt(+P.ars, 0)} = USD ${fmt(pal, 2)}` : fmt(pal, 2)}${+P.stretch ? ` + stretch/sunchado ${fmt(+P.stretch, 2)}` : ''})`
       : `${n} big bags de ${fmt(kg, 0)} kg · falta cargar el costo del pallet en Tarifas`, n * cu / tn);
   }
   if (s.terminal && s.unidad !== 'camion') add(0, 'Ingreso a terminal', `${uLabel} · USD ${fmt(T.terminal[iu], 0)} × ${unidades}`, porUnidad(T.terminal[iu]), 'terminal');
@@ -1196,7 +1196,7 @@ function renderTarifas() {
   $('#tOtros').innerHTML = `<tbody><tr><td>Paquete ISB 20' (1 a 4 cont.)</td><td>${n('paqueteISB.c20_1a4', V.paqueteISB.c20_1a4)}</td></tr>
     <tr><td>Paquete ISB 20' (5 o más)</td><td>${n('paqueteISB.c20_5mas', V.paqueteISB.c20_5mas)}</td></tr><tr><td>Paquete ISB 40'</td><td>${n('paqueteISB.c40', V.paqueteISB.c40)}</td></tr>
     <tr><td>Ingreso a terminal 20'</td><td>${n('terminal.0', V.terminal[0])}</td></tr><tr><td>Ingreso a terminal 40'</td><td>${n('terminal.1', V.terminal[1])}</td></tr>
-    <tr><td>Pallet (USD c/u · uno por big bag)</td><td>${n('pallet.usd', V.pallet?.usd ?? 0)}</td></tr><tr><td>Stretch o sunchado (USD por pallet)</td><td>${n('pallet.stretch', V.pallet?.stretch ?? 0)}</td></tr>` +
+    <tr><td>Pallet (ARS c/u · uno por big bag)</td><td>${n('pallet.ars', V.pallet?.ars ?? 0)}</td></tr><tr><td>Pallet, parte en USD (si hubiera)</td><td>${n('pallet.usd', V.pallet?.usd ?? 0)}</td></tr><tr><td>Stretch o sunchado (USD por pallet)</td><td>${n('pallet.stretch', V.pallet?.stretch ?? 0)}</td></tr>` +
     Object.entries(V.plantas).map(([p, v]) => `<tr><td>Planta ${esc(p)} · cualquier grano / alubia-garbanzo (USD/TN)</td><td><div class="row">${n(`plantas.${p}.0`, v[0])}${n(`plantas.${p}.1`, v[1])}</div></td></tr>`).join('') + '</tbody>';
   $('#tAzu').innerHTML = '<thead><tr><th>Presentación</th><th>Cómo se arma</th><th>Fraccionado o embolsado<br><small>ARS por bolsa de entrada</small></th><th>Envase<br><small>USD por TN</small></th></tr></thead><tbody>' +
     [['bb', 'Big bag', 'Se pasa el azúcar de las bolsas de 50 kg a big bags (trasvase). Envase: la bolsa big bag.'],
