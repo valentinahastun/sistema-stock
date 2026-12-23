@@ -277,12 +277,12 @@ const TARIFAS_BASE = {
     DEFIBE:       { moneda: 'USD', c20: 820, c40: 820, camion: 0, precinto: 36000 },
     'CONTROL UNION': { moneda: 'USD', c20: 500, c40: 0, camion: 0, precinto: 0 },
     'GRUPO PAZ':     { moneda: 'USD', c20: 0, c40: 0, camion: 180, precinto: 0 },
-    // Bs As. Cotización R1 (12/09/2026): pack bolsas 25/50 USD 420 por cnt, big bag USD 380, granel 400;
+    // Rosario. Cotización R1 (12/09/2026): pack bolsas 25/50 USD 420 por cnt, big bag USD 380, granel 400;
     // habilitación de aduana USD 9 por cnt; palletizado USD 10 por pallet; round trip ARS 400.000 por cnt (lo factura el transporte)
     // Si se palletiza en Portar: pallet USD 7 + palletizado USD 10 por pallet. En Bs As el round trip ya va en la consolidación.
-    // Terminal por la que sale Portar (por cnt): 40' = entrega vacío 115 + recepción lleno 300 + PBIP 61 + control aduana 52 = 528;
+    // Terminal por la que sale Portar (TPR Rosario, por cnt): 40' = entrega vacío 115 + recepción lleno 300 + PBIP 61 + control aduana 52 = 528;
     // 20' estimado 20% menos (422,40) hasta tener el valor real.
-    PORTAR: { moneda: 'USD', c20: 420, c40: 420, camion: 0, precinto: 0, bb: 380, habilitacion: 9, palletDep: 7, palletizado: 10, roundTripARS: 400000, terminal20: 422.4, terminal40: 528, terminalNombre: 'Terminal Portar' }
+    PORTAR: { moneda: 'USD', c20: 420, c40: 420, camion: 0, precinto: 0, bb: 380, habilitacion: 9, palletDep: 7, palletizado: 10, roundTripARS: 400000, terminal20: 422.4, terminal40: 528, terminalNombre: 'TPR' }
   },
   surveyor: {
     'Peso + Calidad': { ISB: [150, 180], OPERAGRO: [70, 70], BIOFIX: [0, 0] },
