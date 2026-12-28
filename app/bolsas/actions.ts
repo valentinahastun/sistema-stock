@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getPerfilActual } from "@/lib/supabase/profile";
 
 type Resultado = { ok: true } | { ok: false; error: string };
-const TIPOS = ["lisa_25", "lisa_50", "bigbag", "argreen_25"] as const;
+const TIPOS = ["lisa_25", "lisa_50", "bigbag", "bigbag_1000", "argreen_25"] as const;
 type Cantidades = Record<(typeof TIPOS)[number], number>;
 
 async function admin() {
@@ -79,7 +79,7 @@ export async function trasladarBolsas(fd: FormData): Promise<Resultado> {
     const { data: stock } = await supabase.from("bolsas_stock").select("*").eq("planta_id", origen).maybeSingle();
     const faltan = TIPOS.filter((t) => c[t] > Number(stock?.[t] ?? 0));
     if (faltan.length) {
-      const nombres: Record<string, string> = { lisa_25: "lisas de 25", lisa_50: "lisas de 50", bigbag: "big bags", argreen_25: "Argreen de 25" };
+      const nombres: Record<string, string> = { lisa_25: "lisas de 25", lisa_50: "lisas de 50", bigbag: "big bags de 1250", bigbag_1000: "big bags de 1000", argreen_25: "Argreen de 25" };
       return {
         ok: false,
         error: `En la planta de origen no alcanzan las ${faltan.map((t) => `${nombres[t]} (hay ${stock?.[t] ?? 0})`).join(", ")}. Si el stock está mal, cargá primero un ajuste.`,

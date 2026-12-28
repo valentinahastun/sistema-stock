@@ -7,7 +7,8 @@ export type Remito = {
   remito: string | null;
   lisa_25: number;
   lisa_50: number;
-  bigbag: number;
+  bigbag: number; // 1250 kg (si el remito no dice el tamaño)
+  bigbag_1000: number;
   argreen_25: number;
   renglones: string[]; // los renglones de donde salieron las cantidades (para mostrar)
 };
@@ -21,10 +22,12 @@ function entero(t: string): number {
   return Number.isFinite(n) ? Math.round(n) : NaN;
 }
 
-function tipoDeRenglon(r: string): "argreen_25" | "bigbag" | "lisa_50" | "lisa_25" | null {
+function tipoDeRenglon(r: string): "argreen_25" | "bigbag" | "bigbag_1000" | "lisa_50" | "lisa_25" | null {
   const hablaBolsa = /\b(bolsas?|bls|big\s*-?\s*bags?|bigbags?|maxi\s*bolsas?|bb|sacos?|envases?)\b/.test(r);
   if (!hablaBolsa) return null;
-  if (/big\s*-?\s*bags?|bigbags?|maxi\s*bolsa|\bbb\b|1[.,]?250\s*(kg|kilo)/.test(r)) return "bigbag";
+  const esBigBag = /big\s*-?\s*bags?|bigbags?|maxi\s*bolsa|\bbb\b|1[.,]?250\s*(kg|kilo)/.test(r);
+  if (esBigBag && /\b1[.,]?000\s*(kg|kgs|kilo)|\b1\s*(tn|ton)\b/.test(r)) return "bigbag_1000";
+  if (esBigBag) return "bigbag";
   if (/argreen|marca|impres|logo/.test(r)) return "argreen_25";
   if (/\b50\s*(kg|kgs|kilo)/.test(r)) return "lisa_50";
   return "lisa_25";
@@ -35,6 +38,12 @@ function tipoDeRenglon(r: string): "argreen_25" | "bigbag" | "lisa_50" | "lisa_2
 function cantidadDeRenglon(r0: string): number | null {
   // medidas tipo 50x80 o 90x90x120 no son cantidades
   const r = r0.replace(/\d+([.,]\d+)?\s*x\s*\d+([.,]\d+)?(\s*x\s*\d+([.,]\d+)?)?/g, " ");
+  // si termina con la unidad y un número ("UN 28"), es ese: el del principio suele ser el código
+  const fin = r.trim().match(/\b(?:un|u|uni|unid|unidades|bls|bolsas)\.?\s+(\d{1,3}(?:[.,]\d{3})+|\d+)\s*$/);
+  if (fin) {
+    const n = entero(fin[1]);
+    if (n > 0) return n;
+  }
   // si el renglón empieza con un número (columna "Cantidad"), es ese
   const inicio = r.trim().match(/^(\d{1,3}(?:[.,]\d{3})+|\d+)(?!\s*(kg|kgs|kilo|cm|mm|%))\b/);
   if (inicio) {
@@ -50,7 +59,7 @@ function cantidadDeRenglon(r0: string): number | null {
     if (crudo.replace(/\D/g, "").length > 7) continue; // códigos
     const n = entero(crudo);
     if (!Number.isFinite(n) || n <= 0) continue;
-    if ([25, 50, 1250].includes(n) && /\b(25|50|1250)\b/.test(crudo)) {
+    if ([25, 50, 1000, 1250].includes(n) && /\b(25|50|1000|1250)\b/.test(crudo)) {
       // "bolsas 25" sin "kg": puede ser el tamaño; solo cuenta si no hay otro número
       candidatos.push(-n);
       continue;
@@ -63,7 +72,7 @@ function cantidadDeRenglon(r0: string): number | null {
 }
 
 export function leerRemito(lineas: string[]): Remito {
-  const r: Remito = { fecha: null, remito: null, lisa_25: 0, lisa_50: 0, bigbag: 0, argreen_25: 0, renglones: [] };
+  const r: Remito = { fecha: null, remito: null, lisa_25: 0, lisa_50: 0, bigbag: 0, bigbag_1000: 0, argreen_25: 0, renglones: [] };
   const texto = lineas.map((l) => sinAcentos(l).toLowerCase());
 
   for (const l of texto) {

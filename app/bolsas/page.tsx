@@ -7,7 +7,8 @@ import PestanasStock from "@/components/PestanasStock";
 
 export const dynamic = "force-dynamic";
 
-type Fila = { lisa_25: number; lisa_50: number; bigbag: number; argreen_25: number };
+type Fila = { lisa_25: number; lisa_50: number; bigbag: number; bigbag_1000: number; argreen_25: number };
+const CERO: Fila = { lisa_25: 0, lisa_50: 0, bigbag: 0, bigbag_1000: 0, argreen_25: 0 };
 const fmt = (n: number) => (n ? n.toLocaleString("es-AR") : "–");
 const dm = (s: string | null) => (s ? s.slice(0, 10).split("-").reverse().join("/") : "");
 const nombreDe = (rel: any) => (!rel ? "" : Array.isArray(rel) ? rel[0]?.nombre ?? "" : rel.nombre);
@@ -33,7 +34,7 @@ export default async function BolsasPage() {
     supabase.from("bolsas_config").select("inicio").eq("id", 1).maybeSingle(),
     supabase
       .from("bolsas_movimientos")
-      .select("id, fecha, tipo, planta_id, lisa_25, lisa_50, bigbag, argreen_25, proveedor, remito, archivo_url, observaciones, traslado_id, plantas(nombre)")
+      .select("id, fecha, tipo, planta_id, lisa_25, lisa_50, bigbag, bigbag_1000, argreen_25, proveedor, remito, archivo_url, observaciones, traslado_id, plantas(nombre)")
       .order("fecha", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(300),
@@ -66,11 +67,11 @@ export default async function BolsasPage() {
   const nombrePlanta = new Map((plantas ?? []).map((p) => [p.id, p.nombre]));
   const porPlanta = new Map<string, Fila>((stock ?? []).map((s: any) => [s.planta_id, s]));
   const filas = (plantas ?? [])
-    .map((p) => ({ id: p.id, nombre: p.nombre, ...(porPlanta.get(p.id) ?? { lisa_25: 0, lisa_50: 0, bigbag: 0, argreen_25: 0 }) }))
+    .map((p) => ({ id: p.id, nombre: p.nombre, ...CERO, ...(porPlanta.get(p.id) ?? {}) }))
     .filter((f) => porPlanta.has(f.id));
   const total = filas.reduce<Fila>(
-    (t, f) => ({ lisa_25: t.lisa_25 + f.lisa_25, lisa_50: t.lisa_50 + f.lisa_50, bigbag: t.bigbag + f.bigbag, argreen_25: t.argreen_25 + f.argreen_25 }),
-    { lisa_25: 0, lisa_50: 0, bigbag: 0, argreen_25: 0 }
+    (t, f) => ({ lisa_25: t.lisa_25 + f.lisa_25, lisa_50: t.lisa_50 + f.lisa_50, bigbag: t.bigbag + f.bigbag, bigbag_1000: t.bigbag_1000 + (f.bigbag_1000 ?? 0), argreen_25: t.argreen_25 + f.argreen_25 }),
+    { ...CERO }
   );
 
   // Tipo de bolsa de cada operación (columna TYPE BAGS de VENTAS)
@@ -150,7 +151,7 @@ export default async function BolsasPage() {
   ].sort((a, b) => (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0));
 
   // Lo que se movió, en pocas palabras: "+500 lisas 25 · −20 big bags"
-  const CORTO: Record<string, string> = { lisa_25: "lisas 25", lisa_50: "lisas 50", bigbag: "big bags", argreen_25: "Argreen 25" };
+  const CORTO: Record<string, string> = { lisa_25: "lisas 25", lisa_50: "lisas 50", bigbag: "big bags 1250", bigbag_1000: "big bags 1000", argreen_25: "Argreen 25" };
   const resumen = (c: Fila, signo: number) =>
     TIPOS_BOLSA.filter((t) => (c as any)[t.k]).map((t) => {
       const v = (c as any)[t.k] * signo;

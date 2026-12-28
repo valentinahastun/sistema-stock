@@ -12,7 +12,7 @@ const hoyBA = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/
 
 function Cantidades({ valores, cambiar, conSigno }: { valores: Record<string, string>; cambiar: (k: string, v: string) => void; conSigno?: boolean }) {
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
       {TIPOS_BOLSA.map((t) => (
         <label key={t.k} className="flex flex-col text-xs text-gray-600">
           {t.nombre}
