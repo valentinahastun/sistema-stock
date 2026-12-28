@@ -288,10 +288,14 @@ export async function GET(
 
   const buffer = await renderToBuffer(doc);
 
+  // Calidad - Poroto Alubia - Productor.pdf
+  const limpio = (t: string) => t.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim();
+  const nombreArchivo =
+    ["Calidad", datos.producto, datos.productor].map((t) => limpio(t ?? "")).filter((t) => t && t !== "—").join(" - ") + ".pdf";
   return new Response(new Uint8Array(buffer), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="calidad_${datos.producto.replace(/\s+/g, "_")}_${registro.fecha}.pdf"`,
+      "Content-Disposition": `attachment; filename="${nombreArchivo.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\x20-\x7e]/g, "")}"; filename*=UTF-8''${encodeURIComponent(nombreArchivo)}`,
     },
   });
 }
