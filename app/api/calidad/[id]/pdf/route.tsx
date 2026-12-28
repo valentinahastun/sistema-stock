@@ -216,12 +216,6 @@ export async function GET(
           <Text style={styles.campoLabel}>Materia extraña / Foreign matter</Text>
           <Text style={styles.campoValor}>{pct(registro.pct_materia_extrana)}</Text>
         </View>
-        {registro.pct_contrastante != null && (
-          <View style={styles.campoRow}>
-            <Text style={styles.campoLabel}>Color contrastante / Contrasting colour</Text>
-            <Text style={styles.campoValor}>{pct(registro.pct_contrastante)}</Text>
-          </View>
-        )}
 
         {campos.map((c) => (
           <View style={styles.campoRow} key={c.label}>
@@ -239,6 +233,12 @@ export async function GET(
           <Text style={styles.campoLabel}>Bajo zaranda / Undersize</Text>
           <Text style={styles.campoValor}>{pct(registro.pct_bajo_zaranda)}</Text>
         </View>
+        {registro.pct_contrastante != null && (
+          <View style={styles.campoRow}>
+            <Text style={styles.campoLabel}>Color contrastante / Contrasting colour</Text>
+            <Text style={styles.campoValor}>{pct(registro.pct_contrastante)}</Text>
+          </View>
+        )}
 
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionHeaderText}>Observaciones / Observations</Text>
