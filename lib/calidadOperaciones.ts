@@ -12,6 +12,7 @@ export const PARAMETROS_CALADA = [
   ["pct_otros_defectos_graves", "Otros def. graves"],
   ["pct_otros_defectos_leves", "Otros def. leves"],
   ["pct_materia_extrana", "Materia extraña"],
+  ["pct_contrastante", "Contrastante"],
   ["pct_bajo_zaranda", "Bajo zaranda"],
 ] as const;
 const DANOS = [

@@ -131,7 +131,7 @@ export async function GET(
   const { data: registro, error } = await supabase
     .from("registros_calidad")
     .select(
-      "id, fecha, pct_partidos, pct_tegumento_danado, pct_levemente_manchados, pct_manchados, pct_arrugados, pct_otros_defectos_graves, pct_otros_defectos_leves, pct_danos_totales, pct_materia_extrana, pct_humedad, pct_bajo_zaranda, observaciones, fotos, lote_id, numero_contrato, planta_id, producto_id, productor_id, lotes(numero_cp, planta_id, producto_id, productor_id, plantas(nombre), productos(nombre), productores(nombre)), plantas(nombre), productos(nombre), productores(nombre)"
+      "id, fecha, pct_partidos, pct_tegumento_danado, pct_levemente_manchados, pct_manchados, pct_arrugados, pct_otros_defectos_graves, pct_otros_defectos_leves, pct_danos_totales, pct_materia_extrana, pct_contrastante, pct_humedad, pct_bajo_zaranda, observaciones, fotos, lote_id, numero_contrato, planta_id, producto_id, productor_id, lotes(numero_cp, planta_id, producto_id, productor_id, plantas(nombre), productos(nombre), productores(nombre)), plantas(nombre), productos(nombre), productores(nombre)"
     )
     .eq("id", params.id)
     .single();
@@ -216,6 +216,12 @@ export async function GET(
           <Text style={styles.campoLabel}>Materia extraña / Foreign matter</Text>
           <Text style={styles.campoValor}>{pct(registro.pct_materia_extrana)}</Text>
         </View>
+        {registro.pct_contrastante != null && (
+          <View style={styles.campoRow}>
+            <Text style={styles.campoLabel}>Color contrastante / Contrasting colour</Text>
+            <Text style={styles.campoValor}>{pct(registro.pct_contrastante)}</Text>
+          </View>
+        )}
 
         {campos.map((c) => (
           <View style={styles.campoRow} key={c.label}>

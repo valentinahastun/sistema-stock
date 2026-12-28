@@ -91,6 +91,7 @@ export async function guardarCalidad(formData: FormData): Promise<Resultado> {
     const pct_otros_defectos_graves = numOrNull(formData.get("pct_otros_defectos_graves"));
     const pct_otros_defectos_leves = numOrNull(formData.get("pct_otros_defectos_leves"));
     const pct_materia_extrana = numOrNull(formData.get("pct_materia_extrana"));
+    const pct_contrastante = numOrNull(formData.get("pct_contrastante"));
     const pct_humedad = numOrNull(formData.get("pct_humedad"));
     const observaciones = strOrNull(formData.get("observaciones"));
     // Calada de un camión durante la carga: CP (y patente) + CV de la operación
@@ -169,6 +170,7 @@ export async function guardarCalidad(formData: FormData): Promise<Resultado> {
       pct_otros_defectos_graves,
       pct_otros_defectos_leves,
       pct_materia_extrana,
+      pct_contrastante,
       pct_humedad,
       observaciones,
       ...(esCalada ? { numero_cp, patente } : {}),

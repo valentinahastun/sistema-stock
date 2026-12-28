@@ -36,7 +36,7 @@ export default async function CalidadPage({
       supabase
         .from("registros_calidad")
         .select(
-          "id, fecha, pct_partidos, pct_tegumento_danado, pct_levemente_manchados, pct_manchados, pct_arrugados, pct_otros_defectos_graves, pct_otros_defectos_leves, pct_danos_totales, pct_materia_extrana, pct_humedad, pct_bajo_zaranda, coccion_minutos, coccion_resultado, hidratacion_peso_seco, hidratacion_peso_hidratado, hidratacion_pct, apto, observaciones, fotos, lote_id, numero_contrato, planta_id, producto_id, productor_id, lotes(numero_cp, planta_id, producto_id, productor_id, plantas(nombre), productos(nombre), productores(nombre)), plantas(nombre), productos(nombre), productores(nombre)"
+          "id, fecha, pct_partidos, pct_tegumento_danado, pct_levemente_manchados, pct_manchados, pct_arrugados, pct_otros_defectos_graves, pct_otros_defectos_leves, pct_danos_totales, pct_materia_extrana, pct_contrastante, pct_humedad, pct_bajo_zaranda, coccion_minutos, coccion_resultado, hidratacion_peso_seco, hidratacion_peso_hidratado, hidratacion_pct, apto, observaciones, fotos, lote_id, numero_contrato, planta_id, producto_id, productor_id, lotes(numero_cp, planta_id, producto_id, productor_id, plantas(nombre), productos(nombre), productores(nombre)), plantas(nombre), productos(nombre), productores(nombre)"
         )
         .order("fecha", { ascending: false })
         .limit(300),
@@ -54,6 +54,7 @@ export default async function CalidadPage({
     pct_otros_defectos_leves: number | null;
     pct_danos_totales: number | null;
     pct_materia_extrana: number | null;
+    pct_contrastante: number | null;
     pct_humedad: number | null;
     pct_bajo_zaranda: number | null;
     coccion_minutos: number | null;
@@ -209,6 +210,7 @@ export default async function CalidadPage({
               <th className="px-4 py-2 text-right">Otros defectos leves</th>
               <th className="px-4 py-2 text-right font-semibold">Daños totales</th>
               <th className="px-4 py-2 text-right">Materia extraña</th>
+              <th className="px-4 py-2 text-right">Contrastante</th>
               <th className="px-4 py-2 text-right">Humedad</th>
               <th className="px-4 py-2 text-right">Bajo zaranda</th>
               <th className="px-4 py-2">Observaciones</th>
@@ -291,6 +293,7 @@ export default async function CalidadPage({
                   <td className="px-4 py-2 text-right">{pct(f.pct_otros_defectos_leves)}</td>
                   <td className="px-4 py-2 text-right font-semibold">{pct(f.pct_danos_totales)}</td>
                   <td className="px-4 py-2 text-right">{pct(f.pct_materia_extrana)}</td>
+                  <td className="px-4 py-2 text-right">{pct(f.pct_contrastante)}</td>
                   <td className="px-4 py-2 text-right">{pct(f.pct_humedad)}</td>
                   <td className="px-4 py-2 text-right">{pct(f.pct_bajo_zaranda)}</td>
                   <td className="px-4 py-2 max-w-[200px] whitespace-pre-wrap text-gray-600">

@@ -59,6 +59,7 @@ type Borrador = ValoresCoccion & {
   pct_otros_defectos_graves: string;
   pct_otros_defectos_leves: string;
   pct_materia_extrana: string;
+  pct_contrastante: string;
   pct_humedad: string;
   pct_bajo_zaranda: string;
   observaciones: string;
@@ -82,6 +83,7 @@ function borradorVacio(hoy: string): Borrador {
     pct_otros_defectos_graves: "",
     pct_otros_defectos_leves: "",
     pct_materia_extrana: "",
+    pct_contrastante: "",
     pct_humedad: "",
     pct_bajo_zaranda: "",
     observaciones: "",
@@ -504,6 +506,19 @@ export default function CalidadForm({
               className="input"
               value={campos.pct_materia_extrana}
               onChange={(e) => actualizar("pct_materia_extrana", e.target.value)}
+            />
+          </Campo>
+          <Campo label="Granos de color contrastante / Contrasting colour beans (%)">
+            <input
+              name="pct_contrastante"
+              type="number"
+              inputMode="decimal"
+              step="0.01"
+              min="0"
+              max="100"
+              className="input"
+              value={campos.pct_contrastante}
+              onChange={(e) => actualizar("pct_contrastante", e.target.value)}
             />
           </Campo>
           <Campo label="Humedad / Moisture (%)">
