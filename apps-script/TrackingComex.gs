@@ -43,6 +43,10 @@ const CONFIG = {
 
   VEN: { hoja: 'VENTAS', fila: 2, fecha: 'A', cv: 'B', firmado: 'C', producto: 'D', tn: 'G',
          bolsas: 'J', buyer: 'K', importador: 'O', payment: 'V', destino: 'X' },   // J: TYPE BAGS
+  // Títulos de VENTAS (en minúscula y sin acentos): mandan sobre las letras de arriba
+  VEN_TITULOS: { fecha: ['fecha'], cv: ['contrato'], firmado: ['firmado'], producto: ['producto'], tn: ['tons', 'tn'],
+                 bolsas: ['type bags'], buyer: ['buyer'], importador: ['importer'], payment: ['payment terms', 'payment'],
+                 destino: ['destination', 'destino'] },
   SEG: { hoja: 'SEGUIMIENTO OPERATIVO', fila: 2, resp: 'A', cv: 'D', destino: 'E', deposito: 'F', proforma: 'G', consolidado: 'H',
          carga: 'J', cliente: 'W', fechaOfi: 'AB', booking: 'AH', container: 'AI', tipoBl: 'AK',
          etd: 'AO', eta: 'AP' },   // AX ahora es "Fecha de Factura", no el cobro
@@ -203,7 +207,20 @@ function leerTodo() {
     const iTit = filas.slice(0, 15).findIndex(f => f.some(x => sinAcentos(txt(x)).toLowerCase() === 'cv'));
     proyeccion[h] = iTit >= 0 ? filas.slice(iTit) : filas.slice(CONFIG.PRO.filaTitulos - 1);
   });
+  // VENTAS: las columnas se buscan por el título (si alguien agrega o mueve una columna,
+  // no se rompe). Si un título no aparece, queda la letra de CONFIG.VEN.
+  const ventasCols = {};
+  (() => {
+    const sh = seg.getSheetByName(CONFIG.VEN.hoja);
+    const tit = sh.getRange(Math.max(1, CONFIG.VEN.fila - 1), 1, 1, sh.getLastColumn()).getDisplayValues()[0]
+      .map(x => sinAcentos(txt(x)).toLowerCase());
+    Object.keys(CONFIG.VEN_TITULOS).forEach(k => {
+      const i = tit.findIndex(x => CONFIG.VEN_TITULOS[k].indexOf(x) >= 0);
+      if (i >= 0) ventasCols[k] = i;
+    });
+  })();
   return {
+    ventasCols,
     ventas: leer(seg, CONFIG.VEN.hoja, CONFIG.VEN.fila),
     seguimiento: leer(seg, CONFIG.SEG.hoja, CONFIG.SEG.fila),
     fletes: leer(seg, CONFIG.FLE.hoja, CONFIG.FLE.fila),
@@ -218,6 +235,8 @@ function leerTodo() {
 // así se puede probar con las planillas exportadas).
 function armarDatos(t) {
   const V = CONFIG.VEN, S = CONFIG.SEG, F = CONFIG.FLE, C = CONFIG.COB, P = CONFIG.PRO;
+  // Columna de VENTAS: por título si se encontró, si no por la letra de CONFIG
+  const vc = k => (t.ventasCols && t.ventasCols[k] >= 0) ? t.ventasCols[k] : col(V[k]);
   const hoy = sinHora(t.hoy);
   const ops = {};
   const hitos = [];
@@ -248,19 +267,19 @@ function armarDatos(t) {
   // --- VENTAS: datos del contrato (puede tener varias líneas por CV)
   const ventas = {};
   t.ventas.forEach(f => {
-    const k = norm(f[col(V.cv)]);
+    const k = norm(f[vc('cv')]);
     if (!k) return;
     const v = ventas[k] || (ventas[k] = { productos: [], tn: 0 });
-    if (!v.fecha && esFecha(f[col(V.fecha)])) v.fecha = f[col(V.fecha)];
-    if (esSi(f[col(V.firmado)])) v.firmado = true;
-    const p = txt(f[col(V.producto)]);
+    if (!v.fecha && esFecha(f[vc('fecha')])) v.fecha = f[vc('fecha')];
+    if (esSi(f[vc('firmado')])) v.firmado = true;
+    const p = txt(f[vc('producto')]);
     if (p && v.productos.indexOf(p) < 0) v.productos.push(p);
-    if (typeof f[col(V.tn)] === 'number') v.tn += f[col(V.tn)];
-    v.buyer = v.buyer || txt(f[col(V.buyer)]);
-    v.importador = v.importador || txt(f[col(V.importador)]);
-    v.payment = v.payment || txt(f[col(V.payment)]);
-    v.destino = v.destino || txt(f[col(V.destino)]);
-    v.bolsas = v.bolsas || txt(f[col(V.bolsas)]);
+    if (typeof f[vc('tn')] === 'number') v.tn += f[vc('tn')];
+    v.buyer = v.buyer || txt(f[vc('buyer')]);
+    v.importador = v.importador || txt(f[vc('importador')]);
+    v.payment = v.payment || txt(f[vc('payment')]);
+    v.destino = v.destino || txt(f[vc('destino')]);
+    v.bolsas = v.bolsas || txt(f[vc('bolsas')]);
   });
 
   // --- SEGUIMIENTO OPERATIVO (una operación ocupa varias filas: los datos van en la primera)
