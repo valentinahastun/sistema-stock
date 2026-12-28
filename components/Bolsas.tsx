@@ -38,6 +38,7 @@ export function FormBolsas({ plantas }: { plantas: Planta[] }) {
   const [fecha, setFecha] = useState(hoyBA());
   const [remito, setRemito] = useState("");
   const [proveedor, setProveedor] = useState("");
+  const [cv, setCv] = useState("");
   const [obs, setObs] = useState("");
   const [cant, setCant] = useState<Record<string, string>>({});
   const [archivo, setArchivo] = useState<File | null>(null);
@@ -52,6 +53,7 @@ export function FormBolsas({ plantas }: { plantas: Planta[] }) {
     setCant({});
     setRemito("");
     setProveedor("");
+    setCv("");
     setObs("");
     setArchivo(null);
     setVista(null);
@@ -117,6 +119,7 @@ export function FormBolsas({ plantas }: { plantas: Planta[] }) {
       fd.append("planta_id", planta);
       fd.append("remito", remito);
       fd.append("proveedor", proveedor);
+      fd.append("cv", cv);
       if (archivo) {
         const nombre = `remitos/${fecha}/${Date.now()}-${archivo.name.replace(/[^\w.-]+/g, "_")}`;
         const sb = createClient();
@@ -232,12 +235,23 @@ export function FormBolsas({ plantas }: { plantas: Planta[] }) {
                 </label>
               </>
             )}
+            {modo !== "traslado" && (
+              <label className="flex flex-col text-xs text-gray-600">
+                Para el CV (opcional)
+                <input className="input" placeholder="ej. 26-123" value={cv} onChange={(e) => setCv(e.target.value)} />
+              </label>
+            )}
           </div>
 
           <Cantidades valores={cant} cambiar={(k, v) => setCant((c) => ({ ...c, [k]: v }))} conSigno={modo === "ajuste"} />
           {modo === "ajuste" && (
             <p className="text-xs text-gray-500">
               Para el stock inicial poné lo que hay en la planta. Para corregir después de un recuento, poné la diferencia (con "-" si sobran en el sistema).
+            </p>
+          )}
+          {modo !== "traslado" && cv.trim() && (
+            <p className="text-xs text-gray-500">
+              Quedan reservadas para ese CV: lo que se use en sus procesos y salidas con CP se descuenta primero de estas.
             </p>
           )}
           <label className="flex flex-col text-xs text-gray-600">

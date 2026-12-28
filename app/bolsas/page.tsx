@@ -8,6 +8,7 @@ import PestanasStock from "@/components/PestanasStock";
 export const dynamic = "force-dynamic";
 
 type Fila = { lisa_25: number; lisa_50: number; bigbag: number; bigbag_1000: number; argreen_25: number };
+const CORTO: Record<string, string> = { lisa_25: "lisas 25", lisa_50: "lisas 50", bigbag: "big bags 1250", bigbag_1000: "big bags 1000", argreen_25: "Argreen 25" };
 const CERO: Fila = { lisa_25: 0, lisa_50: 0, bigbag: 0, bigbag_1000: 0, argreen_25: 0 };
 const fmt = (n: number) => (n ? n.toLocaleString("es-AR") : "–");
 const dm = (s: string | null) => (s ? s.slice(0, 10).split("-").reverse().join("/") : "");
@@ -34,7 +35,7 @@ export default async function BolsasPage() {
     supabase.from("bolsas_config").select("inicio").eq("id", 1).maybeSingle(),
     supabase
       .from("bolsas_movimientos")
-      .select("id, fecha, tipo, planta_id, lisa_25, lisa_50, bigbag, bigbag_1000, argreen_25, proveedor, remito, archivo_url, observaciones, traslado_id, plantas(nombre)")
+      .select("id, fecha, tipo, planta_id, lisa_25, lisa_50, bigbag, bigbag_1000, argreen_25, cv, proveedor, remito, archivo_url, observaciones, traslado_id, plantas(nombre)")
       .order("fecha", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(300),
@@ -87,6 +88,34 @@ export default async function BolsasPage() {
     return "lisa" as const;
   };
 
+  // Bolsas reservadas para un CV: entraron (remito o ajuste) con ese CV y se van
+  // descontando con los procesos y salidas de ese CV en la misma planta.
+  type Reserva = { planta_id: string; cv: string; entro: Fila; uso: Fila };
+  const reservas = new Map<string, Reserva>();
+  (movs ?? []).forEach((m: any) => {
+    if (!m.cv || m.tipo === "traslado_salida" || m.tipo === "traslado_entrada") return;
+    const k = `${m.planta_id}|${normCv(m.cv)}`;
+    const r = reservas.get(k) ?? { planta_id: m.planta_id, cv: normCv(m.cv), entro: { ...CERO }, uso: { ...CERO } };
+    TIPOS_BOLSA.forEach((t) => ((r.entro as any)[t.k] += Number(m[t.k] ?? 0)));
+    reservas.set(k, r);
+  });
+  (usos ?? []).forEach((u: any) => {
+    const c = normCv(u.cv);
+    if (!c) return;
+    reservas.forEach((r) => {
+      if (r.planta_id !== u.planta_id || !c.replace(/\s/g, "").includes(r.cv)) return;
+      TIPOS_BOLSA.forEach((t) => ((r.uso as any)[t.k] += Number(u[t.k] ?? 0)));
+    });
+  });
+  const reservasDe = (plantaId: string) =>
+    Array.from(reservas.values())
+      .filter((r) => r.planta_id === plantaId)
+      .map((r) => ({
+        cv: r.cv,
+        quedan: TIPOS_BOLSA.map((t) => ({ t, n: Math.min(Math.max((r.entro as any)[t.k] - (r.uso as any)[t.k], 0), Math.max((porPlanta.get(plantaId) as any)?.[t.k] ?? 0, 0)) })).filter((x) => x.n > 0),
+      }))
+      .filter((r) => r.quedan.length);
+
   const sinBolsas = (usos ?? []).filter((u: any) => u.faltan_bolsas);
   const inicio = config?.inicio ?? "2026-12-01";
   const textoBolsas = (x: any) =>
@@ -123,6 +152,7 @@ export default async function BolsasPage() {
       signo: m.tipo === "traslado_salida" ? -1 : 1,
       detalle: [
         m.remito ? `Remito ${m.remito}` : null,
+        m.cv ? `CV ${m.cv}` : null,
         m.proveedor,
         m.observaciones,
       ]
@@ -151,7 +181,6 @@ export default async function BolsasPage() {
   ].sort((a, b) => (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0));
 
   // Lo que se movió, en pocas palabras: "+500 lisas 25 · −20 big bags"
-  const CORTO: Record<string, string> = { lisa_25: "lisas 25", lisa_50: "lisas 50", bigbag: "big bags 1250", bigbag_1000: "big bags 1000", argreen_25: "Argreen 25" };
   const resumen = (c: Fila, signo: number) =>
     TIPOS_BOLSA.filter((t) => (c as any)[t.k]).map((t) => {
       const v = (c as any)[t.k] * signo;
@@ -223,6 +252,16 @@ export default async function BolsasPage() {
                     );
                   })}
                 </dl>
+                {reservasDe(f.id).length > 0 && (
+                  <div className="mt-3 pt-2 border-t border-gray-100 text-xs text-gray-600 space-y-0.5">
+                    {reservasDe(f.id).map((r) => (
+                      <div key={r.cv}>
+                        <span className="font-medium text-brand-navy">Reservadas CV {r.cv}:</span>{" "}
+                        {r.quedan.map((x) => `${x.n.toLocaleString("es-AR")} ${CORTO[x.t.k]}`).join(" · ")}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             ))}
             {filas.length > 1 && (

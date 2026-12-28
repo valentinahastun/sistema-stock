@@ -25,6 +25,11 @@ function cantidades(fd: FormData, conSigno = false): Cantidades {
   });
   return c;
 }
+// "cv 26-123" / "26-123" -> "26-123"
+function normalizarCv(t: string): string | null {
+  const s = t.toUpperCase().replace(/^\s*C\.?\s*V\.?\s*/, "").replace(/\s+/g, "").trim();
+  return s || null;
+}
 const vacio = (c: Cantidades) => TIPOS.every((t) => !c[t]);
 
 // Ingreso por remito o ajuste (stock inicial / recuento). El archivo del remito
@@ -50,6 +55,7 @@ export async function registrarBolsas(fd: FormData): Promise<Resultado> {
       fecha,
       ...c,
       proveedor: String(fd.get("proveedor") || "").trim() || null,
+      cv: normalizarCv(String(fd.get("cv") || "")),
       remito: String(fd.get("remito") || "").trim() || null,
       observaciones: String(fd.get("observaciones") || "").trim() || null,
       archivo_url,
