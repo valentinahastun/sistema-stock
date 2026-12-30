@@ -1125,9 +1125,21 @@ const CARPETA_CU = /^\s*reportes?\s*(de\s*)?(cu|control\s*union)\b/i;
 
 const PESO_CALIDAD = /quality.*weight|weight.*quality|certificado\s+de\s+(peso|calidad)|quality\s+report|weight\s+(certificate|report)/i;
 
+// GSI (broker MACA): ISB manda el certificado de peso y el de calidad por separado.
+// Tiene que coincidir con op_es_gsi() en Supabase y esGsi() en la plataforma.
+// En esas operaciones un archivo de peso va a *_peso y uno de calidad a *_calidad.
+function separarPesoCalidad(nombre, paso, o) {
+  if (!/\bgsi\b/i.test((o && o.cliente) || '') || !/^(dr|doc)_peso$/.test(paso)) return [paso];
+  const pre = paso.replace(/peso$/, '');
+  const r = [];
+  if (/weight|peso/i.test(nombre)) r.push(pre + 'peso');
+  if (/quality|calidad/i.test(nombre)) r.push(pre + 'calidad');
+  return r.length ? r : [paso];
+}
+
 // Cada original cuenta también como su draft
 const DR_DE_DOC = {
-  doc_peso: 'dr_peso', doc_fumigacion: 'dr_fumigacion', doc_co: 'dr_co', doc_fito: 'dr_fito', doc_bl: 'dr_bl',
+  doc_calidad: 'dr_calidad', doc_peso: 'dr_peso', doc_fumigacion: 'dr_fumigacion', doc_co: 'dr_co', doc_fito: 'dr_fito', doc_bl: 'dr_bl',
   doc_pl: 'dr_pl', doc_factura: 'dr_factura', doc_factura_silver: 'dr_factura_silver', doc_gmo: 'dr_gmo',
 };
 
@@ -1279,8 +1291,8 @@ function leerCarpetas() {
           const otro = nombre.toUpperCase().match(/(?:AG\s*\d{3}|\d{2}-\d{3})\s?([A-Z])(?![A-Z])/);
           if (otro && lote && otro[1] !== lote) continue;
           DRAFTS_DRIVE.forEach(d => {
-            if (d.re.test(nombre)) items.push({ clave: o.clave, paso: d.paso, detalle: nombre, url: a.getUrl(),
-              fecha: Utilities.formatDate(a.getDateCreated(), zona, 'yyyy-MM-dd') });
+            if (d.re.test(nombre)) separarPesoCalidad(nombre, d.paso, o).forEach(paso => items.push({ clave: o.clave, paso, detalle: nombre, url: a.getUrl(),
+              fecha: Utilities.formatDate(a.getDateCreated(), zona, 'yyyy-MM-dd') }));
           });
           // El BL a veces se guarda con el número de booking (BUA0377068.pdf)
           if (nombraBooking(nombre, o.booking)) items.push({ clave: o.clave, paso: 'dr_bl', detalle: nombre, url: a.getUrl(),
@@ -1301,7 +1313,7 @@ function leerCarpetas() {
             const otro = nombre.toUpperCase().match(/(?:AG\s*\d{3}|\d{2}-\d{3})\s?([A-Z])(?![A-Z])/);
             if (otro && lote && otro[1] !== lote) continue;
             const pasos = [];
-            DOCS_DRIVE.forEach(d => { if (d.re.test(nombre)) d.pasos.forEach(p => pasos.push(p)); });
+            DOCS_DRIVE.forEach(d => { if (d.re.test(nombre)) d.pasos.forEach(p => separarPesoCalidad(nombre, p, o).forEach(x => pasos.push(x))); });
             if (nombraBooking(nombre, o.booking)) pasos.push('doc_bl');
             // Cada original en Docus Definitivos cuenta también como su draft (BL, factura, peso y calidad, fito…)
             pasos.slice().forEach(p => { if (DR_DE_DOC[p] && pasos.indexOf(DR_DE_DOC[p]) < 0) pasos.push(DR_DE_DOC[p]); });
