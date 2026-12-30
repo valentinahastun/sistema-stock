@@ -90,6 +90,16 @@ export const esTerrestre = (o: { destino: string | null }) => RE_TERRESTRE.test(
 export const RE_CONTROL_UNION = /(argel|alger|bejaia|skikda|annaba)/i;
 export const esControlUnion = (o: { destino: string | null }) => RE_CONTROL_UNION.test(o.destino ?? "");
 const quienPeso = (o: Operacion) => (esControlUnion(o) ? "Reportes Control Union" : "Peso y calidad (ISB)");
+// GSI (broker MACA): ISB emite el certificado de peso y el de calidad por separado
+// (26-115, 26-138, 26-146). Tiene que coincidir con op_es_gsi() en Supabase y el robot.
+export const esGsi = (o: { cliente?: string | null }) => /\bgsi\b/i.test(o.cliente ?? "");
+const pesoYCalidad = (o: Operacion, pre: "dr_" | "doc_"): Paso[] =>
+  esGsi(o) && !esControlUnion(o)
+    ? [
+        { codigo: `${pre}peso`, nombre: "Certificado de peso (ISB)" },
+        { codigo: `${pre}calidad`, nombre: "Certificado de calidad (ISB)" },
+      ]
+    : [{ codigo: `${pre}peso`, nombre: quienPeso(o) }];
 const quienFumiga = (o: Operacion) => (esControlUnion(o) ? "Fumigación (Biofix)" : "Fumigación (ISB)");
 
 // Copy docs, o condición mixta que se cobra antes de mandar los originales (anticipo + saldo
@@ -109,7 +119,7 @@ export const pideGmo = (hechos?: Map<string, Hito>) =>
 
 export function drafts(o: Operacion, hechos?: Map<string, Hito>): Paso[] {
   return [
-    { codigo: "dr_peso", nombre: quienPeso(o) },
+    ...pesoYCalidad(o, "dr_"),
     { codigo: "dr_fumigacion", nombre: quienFumiga(o) },
     { codigo: "dr_co", nombre: "Certificado de origen (Reymar)" },
     { codigo: "dr_fito", nombre: "Fitosanitario (Reymar)" },
@@ -138,7 +148,7 @@ export function documentos(o: Operacion, hechos?: Map<string, Hito>): Paso[] {
     ];
   }
   const lista: Paso[] = [
-    { codigo: "doc_peso", nombre: quienPeso(o) },
+    ...pesoYCalidad(o, "doc_"),
     { codigo: "doc_fumigacion", nombre: quienFumiga(o) },
     { codigo: "doc_co", nombre: "Certificado de origen (Reymar)" },
     { codigo: "doc_fito", nombre: "Fitosanitario (Reymar)" },
@@ -337,6 +347,7 @@ export const PASOS_MARCABLES: Paso[] = [
   { codigo: "draft_enviado", nombre: "Drafts enviados al cliente" },
   { codigo: "draft_aprobado", nombre: "Drafts aprobados por el cliente" },
   { codigo: "doc_peso", nombre: "Original: peso y calidad (ISB)" },
+  { codigo: "doc_calidad", nombre: "Original: certificado de calidad (ISB)" },
   { codigo: "doc_fumigacion", nombre: "Original: fumigación (ISB)" },
   { codigo: "doc_co", nombre: "Certificado de origen (Reymar)" },
   { codigo: "doc_fito", nombre: "Fitosanitario (Reymar)" },
