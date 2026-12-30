@@ -71,7 +71,7 @@ export async function cambiarResponsable(clave: string, responsable: string): Pr
       return { ok: false, error: "Responsable inválida." };
     }
     const supabase = createClient();
-    const { error } = await supabase.from("op_operaciones").update({ responsable }).eq("clave", clave);
+    const { error } = await supabase.from("op_operaciones").update({ responsable, responsable_manual_at: new Date().toISOString() }).eq("clave", clave);
     if (error) return { ok: false, error: error.message };
     refrescar(clave);
     return { ok: true };
