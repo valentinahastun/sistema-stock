@@ -1,5 +1,5 @@
--- 0054: GSI (broker MACA, ej. 26-115, 26-138, 26-146): ISB manda el certificado de peso y el
--- de calidad por separado. En esas operaciones se piden los dos (dr_/doc_peso y dr_/doc_calidad);
+-- 0054: GSI (broker MACA, ej. 26-115, 26-138, 26-146): el certificado de peso y el de calidad
+-- van por separado y los hacemos nosotras (no ISB; ISB solo fumiga). En esas operaciones se piden los dos (dr_/doc_peso y dr_/doc_calidad);
 -- en el resto sigue siendo uno solo ("peso y calidad"), y un certificado de calidad suelto cuenta.
 
 create or replace function public.op_es_gsi(p_cliente text)
@@ -103,6 +103,7 @@ as $$
       (select fecha from op_hitos h where h.clave = op.clave and h.paso = 'dr_bl') as f_draft_bl,
       -- ISB: drafts de peso y calidad y de fumigación; y cuándo se le mandó el draft del BL
       op_peso_ok(op.clave, op.cliente, 'dr_') as dr_peso,
+      op_es_gsi(op.cliente) as gsi,
       exists (select 1 from op_hitos h where h.clave = op.clave and h.paso = 'dr_fumigacion') as dr_fumigacion,
       (select fecha from op_hitos h where h.clave = op.clave and h.paso = 'bl_a_isb') as f_bl_isb,
       -- Solapa ANALISIS de la planilla: análisis de ISB cargado y sus modificaciones (col. D)
@@ -247,6 +248,7 @@ as $$
       'Faltan drafts: ' || concat_ws(', ',
         case when o.control_union and not o.dr_peso then 'reportes Control Union' end,
         case when o.control_union and not o.dr_fumigacion then 'fumigación' end,
+        case when o.gsi and not o.dr_peso then 'certificados de peso y calidad' end,
         case when not o.dr_co then 'CO' end,
         case when not o.dr_fito then 'fito' end,
         case when not o.dr_pl then 'PL' end,
@@ -257,6 +259,7 @@ as $$
     from o where not o.terrestre and o.f_draft_bl is not null and o.f_drafts_manual is null
       and not o.draft_env and not o.draft_ok and not o.originales
       and ((o.control_union and not (o.dr_peso and o.dr_fumigacion))
+           or (o.gsi and not o.dr_peso)
            or not (o.dr_co and o.dr_fito and o.dr_pl)
            or (o.silver and not o.dr_silver) or (o.pide_gmo and not o.dr_gmo))
     union all
@@ -274,19 +277,20 @@ as $$
     select o.*, 'draft_isb',
       case when op_habiles(o.f_draft_bl, o.hoy) >= 1 then 'vencida' else 'proxima' end,
       'Mandar el draft del BL a ISB (llegó el ' || to_char(o.f_draft_bl, 'DD/MM') || '): faltan '
-        || concat_ws(' y ', case when not o.dr_peso then 'peso y calidad' end, case when not o.dr_fumigacion then 'fumigación' end),
+        || concat_ws(' y ', case when not o.gsi and not o.dr_peso then 'peso y calidad' end, case when not o.dr_fumigacion then 'fumigación' end),
       op_mas_habiles(o.f_draft_bl, 1), true, o.url_cv
     from o where not o.terrestre and not o.control_union and o.f_draft_bl is not null and o.f_bl_isb is null
-      and not (o.dr_peso and o.dr_fumigacion) and not o.draft_env and not o.draft_ok and not o.originales
+      and not ((o.gsi or o.dr_peso) and o.dr_fumigacion) and not o.draft_env and not o.draft_ok and not o.originales
     union all
     -- ISB: ya tiene el draft del BL y están todos los demás drafts; solo faltan los de ISB
     select o.*, 'draft_isb',
       case when op_habiles(o.f_bl_isb, o.hoy) >= 1 then 'vencida' else 'proxima' end,
-      'Solo faltan los drafts de ISB (' || concat_ws(' y ', case when not o.dr_peso then 'peso y calidad' end,
+      'Solo faltan los drafts de ISB (' || concat_ws(' y ', case when not o.gsi and not o.dr_peso then 'peso y calidad' end,
         case when not o.dr_fumigacion then 'fumigación' end) || '): el BL se les mandó el ' || to_char(o.f_bl_isb, 'DD/MM'),
       op_mas_habiles(o.f_bl_isb, 1), true, o.url_cv
     from o where not o.terrestre and not o.control_union and o.f_bl_isb is not null and o.otros_drafts
-      and not (o.dr_peso and o.dr_fumigacion) and not o.draft_env and not o.draft_ok and not o.originales
+      and (not o.gsi or o.dr_peso)
+      and not ((o.gsi or o.dr_peso) and o.dr_fumigacion) and not o.draft_env and not o.draft_ok and not o.originales
     union all
     -- El cliente pidió cambios en los drafts y todavía no se reenviaron
     select o.*, 'draft_modif',
